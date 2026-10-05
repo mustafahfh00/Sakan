@@ -1,0 +1,24 @@
+kind = "mobile"
+previewPath = "/sakan/"
+title = "Sakan Student Housing"
+description = "An Android-first student housing and roommate finder for university students in Sulaimani, Kurdistan Region of Iraq."
+version = "1.0.0"
+id = "artifacts/sakan"
+router = "expo-domain"
+
+[[services]]
+name = "expo"
+ensurePreviewReachable = "/status"
+paths = [ "/sakan/" ]
+localPort = 25391
+
+[services.development]
+run = "pnpm --filter @workspace/sakan run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/sakan", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/sakan", "run", "serve" ]
+
+[services.env]
+PORT = "25391"
+BASE_PATH = "/sakan/"
