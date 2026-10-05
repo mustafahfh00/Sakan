@@ -3,20 +3,25 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: Sakan student housing API
 servers:
   - url: /api
-    description: Base API path
+    description: API service
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Student and owner authentication
+  - name: profile
+    description: Current user profile
+  - name: places
+    description: Universities and neighborhoods
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +29,291 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Register a student or property owner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "409":
+          description: Email already registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Log in with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /me:
+    get:
+      operationId: getMe
+      tags: [profile]
+      summary: Get the current profile
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Current profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      operationId: updateMe
+      tags: [profile]
+      summary: Update the current profile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProfileUpdate"
+      responses:
+        "200":
+          description: Updated profile
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /universities:
+    get:
+      operationId: getUniversities
+      tags: [places]
+      summary: List universities for account registration
+      responses:
+        "200":
+          description: University list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/University"
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
   schemas:
     HealthStatus:
       type: object
       properties:
         status:
           type: string
+      required: [status]
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          pattern: "^\\+964\\s?7[0-9]{2}\\s?[0-9]{3}\\s?[0-9]{4}$"
+        password:
+          type: string
+          minLength: 8
+          maxLength: 72
+        role:
+          type: string
+          enum: [student, owner]
+        gender:
+          type: string
+          enum: [male, female]
+        universityId:
+          type: [integer, "null"]
+      required: [fullName, email, phone, password, role, gender]
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 1
+          maxLength: 72
+      required: [email, password]
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [student, owner, admin]
+        fullName:
+          type: string
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+        phoneVisible:
+          type: boolean
+        gender:
+          type: string
+          enum: [male, female]
+        universityId:
+          type: [integer, "null"]
+        universityName:
+          type: [string, "null"]
+        avatarUrl:
+          type: [string, "null"]
+        bio:
+          type: [string, "null"]
+        language:
+          type: string
+          enum: [en, ckb, ar]
+        isBanned:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
       required:
-        - status
-
+        - id
+        - role
+        - fullName
+        - email
+        - phone
+        - phoneVisible
+        - gender
+        - universityId
+        - universityName
+        - avatarUrl
+        - bio
+        - language
+        - isBanned
+        - createdAt
+    AuthResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        user:
+          $ref: "#/components/schemas/UserProfile"
+      required: [accessToken, user]
+    ProfileUpdate:
+      type: object
+      additionalProperties: false
+      properties:
+        fullName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          type: string
+          pattern: "^\\+964\\s?7[0-9]{2}\\s?[0-9]{3}\\s?[0-9]{4}$"
+        universityId:
+          type: [integer, "null"]
+        phoneVisible:
+          type: boolean
+        bio:
+          type: [string, "null"]
+          maxLength: 500
+        language:
+          type: string
+          enum: [en, ckb, ar]
+    University:
+      type: object
+      properties:
+        id:
+          type: integer
+        nameEn:
+          type: string
+        nameCkb:
+          type: string
+        nameAr:
+          type: string
+        shortName:
+          type: string
+        lat:
+          type: number
+        lng:
+          type: number
+      required: [id, nameEn, nameCkb, nameAr, shortName, lat, lng]
+    ErrorEnvelope:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+          required: [code, message]
+      required: [error]
