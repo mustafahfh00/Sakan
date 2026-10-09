@@ -15,18 +15,23 @@ run = "pnpm --filter @workspace/api-server run dev"
 [services.production]
 
 [services.production.build]
+# Creates artifacts/api-server/.venv and installs requirements.txt
 args = ["pnpm", "--filter", "@workspace/api-server", "run", "build"]
 
-[services.production.build.env]
-NODE_ENV = "production"
-
 [services.production.run]
-# we don't run through pnpm to make startup faster in production
-args = ["node", "--enable-source-maps", "artifacts/api-server/dist/index.mjs"]
+# Run uvicorn directly (not through pnpm) for faster startup
+args = [
+  "artifacts/api-server/.venv/bin/uvicorn",
+  "--app-dir", "artifacts/api-server",
+  "app.main:app",
+  "--host", "0.0.0.0",
+  "--port", "8080",
+  "--no-server-header",
+  "--no-access-log",
+]
 
 [services.production.run.env]
 PORT = "8080"
-NODE_ENV = "production"
 
 [services.production.health.startup]
 path = "/api/healthz"

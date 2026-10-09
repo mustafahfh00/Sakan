@@ -1,0 +1,14 @@
+[project]
+name = "sakan-api"
+version = "0.1.0"
+description = "Sakan student housing API (FastAPI)"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+    # Starlette's TestClient notice about httpx; it does not affect the app itself.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]

@@ -4,38 +4,39 @@ An Android-first student housing and roommate finder for university students in 
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
-- `pnpm --filter @workspace/api-server run seed` — seed the development PostgreSQL database (requires `SEED_ADMIN_PASSWORD`)
-- `pnpm --filter @workspace/db run generate` — generate Drizzle migrations from the shared schema
-- `pnpm --filter @workspace/db run migrate` — apply generated migrations to the development database
+- `pnpm --filter @workspace/api-server run dev` — run the FastAPI server (port 8080, auto-reload; creates `.venv` on first run)
+- `pnpm --filter @workspace/api-server run migrate` — apply Alembic migrations to the database
+- `pnpm --filter @workspace/api-server run migration:new "describe change"` — generate a migration from `app/models.py`
+- `pnpm --filter @workspace/api-server run seed` — seed the development database (requires `SEED_ADMIN_PASSWORD`)
+- `pnpm --filter @workspace/api-server run test` — run the API tests (needs a Postgres database ending in `_test`, set `TEST_DATABASE_URL`)
 - `pnpm --filter @workspace/sakan run dev` — start the Expo Go mobile app
-- `pnpm run typecheck` — full typecheck across all packages
-- `pnpm run build` — typecheck + build all packages
+- `pnpm run typecheck` — typecheck the TypeScript packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
 - Required env: `DATABASE_URL` — Postgres connection string
 - JWT signing uses `JWT_SECRET`, falling back to Replit's existing `SESSION_SECRET`
 
 ## Stack
 
-- pnpm workspaces, Node.js 24, TypeScript 5.9
-- API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
+- API: Python 3.12, FastAPI, Uvicorn, Pydantic v2
+- DB: PostgreSQL + SQLAlchemy 2 (async, psycopg 3) + Alembic migrations
+- Mobile: pnpm workspaces, Node.js 24, TypeScript 5.9, Expo
+- Validation: Pydantic on the server, Zod (`zod/v4`) in the app — same rules on both sides
 - API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
 
 ## Where things live
 
 - Mobile app: `artifacts/sakan` (Expo Router, TypeScript, NativeWind)
-- Express API: `artifacts/api-server/src/features`
-- Shared Drizzle schema: `lib/db/src/schema`
+- FastAPI app: `artifacts/api-server/app` (routers in `app/routers`, tables in `app/models.py`)
+- Migrations: `artifacts/api-server/migrations/versions`
+- API tests: `artifacts/api-server/tests` (incl. a contract test against the OpenAPI spec)
 - Shared API contract: `lib/api-spec/openapi.yaml`
-- Shared auth validation: `lib/api-zod/src/auth.ts`
+- App-side auth validation: `lib/api-zod/src/auth.ts` (mirrored in `app/schemas.py`)
 
 ## Architecture decisions
 
-- Development and production auth use the same JWT contract; `JWT_SECRET` takes precedence over the available `SESSION_SECRET`.
+- `lib/api-spec/openapi.yaml` stays the source of truth for the mobile client. `tests/test_contract.py` fails if FastAPI drifts from it.
+- Development and production auth use the same JWT contract (HS256, `sub` = user id, 7 days); `JWT_SECRET` takes precedence over `SESSION_SECRET`. Tokens and bcrypt hashes from the old Express server still work.
+- Passwords are cut to 72 bytes before bcrypt, matching the old bcryptjs behaviour (keeps existing hashes valid).
 - Phase 1 creates the full database schema and development fixtures, while the mobile tabs for later phases remain informational shells.
 
 ## Product
@@ -49,9 +50,12 @@ Phase 1 provides email/password student and owner accounts, university selection
 
 ## Gotchas
 
-- Generate and apply Drizzle migrations explicitly; do not add DDL to API startup.
+- Generate and apply Alembic migrations explicitly; do not add DDL to API startup.
+- A database created by the old Drizzle setup already has the full schema: run `.venv/bin/alembic stamp 0001` once instead of `migrate`.
+- When you change an endpoint, update `openapi.yaml` and `app/schemas.py` together, then run codegen.
 - Demo location coordinates are approximate seed values and must be checked in Google Maps before map/distance demos.
 
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- Interactive API docs: `/api/docs` on the running server
