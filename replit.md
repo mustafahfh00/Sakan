@@ -37,11 +37,16 @@ An Android-first student housing and roommate finder for university students in 
 - `lib/api-spec/openapi.yaml` stays the source of truth for the mobile client. `tests/test_contract.py` fails if FastAPI drifts from it.
 - Development and production auth use the same JWT contract (HS256, `sub` = user id, 7 days); `JWT_SECRET` takes precedence over `SESSION_SECRET`. Tokens and bcrypt hashes from the old Express server still work.
 - Passwords are cut to 72 bytes before bcrypt, matching the old bcryptjs behaviour (keeps existing hashes valid).
+- Listing photos are stored in Postgres (`uploaded_photos`) and served at `/api/photos/{id}`; listings only keep the URL, so moving to object storage later only changes the upload endpoint.
+- Listings are never hard-deleted: "delete" sets status `removed` so reports and chats about them keep working. Admins can still open removed listings.
+- Exact coordinates are shown to other users only when `showExactLocation` is on; otherwise the neighborhood centre is returned (`location.approximate`).
 - Phase 1 creates the full database schema and development fixtures, while the mobile tabs for later phases remain informational shells.
 
 ## Product
 
-Phase 1 provides email/password student and owner accounts, university selection, an editable profile, and a five-tab mobile navigation shell. Listings, roommate matching, AI, and messaging are deferred.
+Phase 1 provides email/password student and owner accounts, university selection, an editable profile, and a five-tab mobile navigation shell.
+
+Phase 2 adds listings: any signed-in user can post, edit, hide, mark rented, confirm ("still available") and remove listings with photos; students search with filters (type, rent, bedrooms, furnishing, gender, neighborhood, distance to their university, availability) and sort by price, newest, distance or freshness. Roommate matching, AI, and messaging are deferred.
 
 ## User preferences
 
@@ -53,6 +58,8 @@ Phase 1 provides email/password student and owner accounts, university selection
 - Generate and apply Alembic migrations explicitly; do not add DDL to API startup.
 - A database created by the old Drizzle setup already has the full schema: run `.venv/bin/alembic stamp 0001` once instead of `migrate`.
 - When you change an endpoint, update `openapi.yaml` and `app/schemas.py` together, then run codegen.
+- Orval (codegen) and Expo SDK 57 need Node 20+.
+- Expo Router's typed routes (`.expo/types/router.d.ts`) only update when Expo starts; start the app once after adding a screen, or the typecheck rejects the new path.
 - Demo location coordinates are approximate seed values and must be checked in Google Maps before map/distance demos.
 
 ## Pointers

@@ -24,6 +24,40 @@ FIELD_LABELS = {
     "phoneVisible": "Phone visibility",
     "bio": "Bio",
     "language": "Language",
+    # listings
+    "type": "Listing type",
+    "title": "Title",
+    "description": "Description",
+    "rentAmount": "Rent",
+    "currency": "Currency",
+    "billsIncluded": "Bills included",
+    "deposit": "Deposit",
+    "bedrooms": "Bedrooms",
+    "bathrooms": "Bathrooms",
+    "floor": "Floor",
+    "furnished": "Furnished",
+    "maxOccupants": "Maximum occupants",
+    "genderPreference": "Gender preference",
+    "neighborhoodId": "Neighborhood",
+    "addressText": "Address",
+    "lat": "Latitude",
+    "lng": "Longitude",
+    "amenities": "Amenities",
+    "availableFrom": "Available from",
+    "photos": "Photos",
+    "status": "Status",
+    # search
+    "minRent": "Minimum rent",
+    "maxRent": "Maximum rent",
+    "minBedrooms": "Minimum bedrooms",
+    "forGender": "Gender",
+    "maxDistanceKm": "Distance",
+    "availableBy": "Available by",
+    "sort": "Sort",
+    "limit": "Page size",
+    "offset": "Page offset",
+    "q": "Search",
+    "file": "Photo",
 }
 
 
@@ -49,8 +83,10 @@ def error_responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
 def validation_message(error: dict[str, Any]) -> str:
     """Turn the first Pydantic error into one sentence a user can act on."""
     kind = error.get("type", "")
-    loc = [part for part in error.get("loc", ()) if part != "body"]
-    field = str(loc[-1]) if loc else ""
+    loc = [part for part in error.get("loc", ()) if part not in ("body", "query", "path")]
+    # For list items (e.g. photos[2]) name the list, not the index.
+    names = [part for part in loc if isinstance(part, str)]
+    field = names[-1] if names else ""
     label = FIELD_LABELS.get(field, field or "Request")
     ctx = error.get("ctx") or {}
 
@@ -69,7 +105,15 @@ def validation_message(error: dict[str, Any]) -> str:
     if kind == "literal_error":
         return f"{label} must be one of: {ctx.get('expected')}."
     if kind == "greater_than":
-        return f"{label} is not valid."
+        return f"{label} must be more than {ctx.get('gt')}."
+    if kind == "greater_than_equal":
+        return f"{label} must be at least {ctx.get('ge')}."
+    if kind in ("less_than_equal", "less_than"):
+        return f"{label} must be at most {ctx.get('le', ctx.get('lt'))}."
+    if kind == "too_long":
+        return f"{label} can have at most {ctx.get('max_length')} items."
+    if kind.startswith("date_"):
+        return f"{label} must be a date like 2026-11-01."
     return f"{label} has an invalid value."
 
 

@@ -13,7 +13,7 @@ import type {
   UserProfile,
 } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
-import * as SecureStore from 'expo-secure-store';
+import { deleteToken, readToken, writeToken } from '@/utils/tokenStorage';
 import React, {
   createContext,
   useCallback,
@@ -58,7 +58,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    void SecureStore.getItemAsync(ACCESS_TOKEN_KEY)
+    void readToken(ACCESS_TOKEN_KEY)
       .then((savedToken) => {
         if (!cancelled) setToken(savedToken);
       })
@@ -75,7 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const saveSession = useCallback(
     async (response: AuthResponse) => {
-      await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, response.accessToken);
+      await writeToken(ACCESS_TOKEN_KEY, response.accessToken);
       setToken(response.accessToken);
       queryClient.setQueryData(getGetMeQueryKey(), response.user);
     },
@@ -109,7 +109,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOut = useCallback(async () => {
     try {
-      await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
+      await deleteToken(ACCESS_TOKEN_KEY);
     } finally {
       setToken(null);
       queryClient.clear();

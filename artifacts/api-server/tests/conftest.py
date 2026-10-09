@@ -19,7 +19,11 @@ from alembic.config import Config  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 
+from app import security  # noqa: E402
 from app.config import database_url_from_env  # noqa: E402
+
+# Production uses cost 12 (~0.25 s per hash). Tests create many users, so use the minimum.
+security.BCRYPT_ROUNDS = 4
 
 ROOT = Path(__file__).resolve().parents[1]
 JWT_SECRET = os.environ["JWT_SECRET"]
@@ -45,6 +49,13 @@ def db_engine():
                 "('American University of Iraq, Sulaimani', 'زانکۆی ئەمریکی', 'الجامعة الأمريكية', 'AUIS', 35.5585, 45.4388)"
             )
         )
+        connection.execute(
+            text(
+                "INSERT INTO neighborhoods (name_en, name_ckb, name_ar, lat, lng) VALUES "
+                "('Goizha', 'گۆیژە', 'گويژە', 35.587, 45.445), "
+                "('Raparin', 'ڕاپەڕین', 'رابرين', 35.553, 45.409)"
+            )
+        )
     yield engine
     engine.dispose()
 
@@ -68,6 +79,36 @@ def clean_state(db_engine, client):
 def universities(db_engine) -> dict[str, int]:
     with db_engine.connect() as connection:
         return dict(connection.execute(text("SELECT short_name, id FROM universities")).all())
+
+
+@pytest.fixture(scope="session")
+def neighborhoods(db_engine) -> dict[str, int]:
+    with db_engine.connect() as connection:
+        return dict(connection.execute(text("SELECT name_en, id FROM neighborhoods")).all())
+
+
+@pytest.fixture
+def make_user(client, universities):
+    """Register a user and return their bearer headers."""
+    counter = iter(range(1, 1000))
+
+    def make(role: str = "owner", university: str | None = None, gender: str = "female") -> dict[str, str]:
+        n = next(counter)
+        payload = {
+            "fullName": f"Test {role.title()} {n}",
+            "email": f"{role}{n}@example.com",
+            "phone": f"+964 770 200 {n:04d}",
+            "password": "correct horse battery",
+            "role": "student" if university else role,
+            "gender": gender,
+        }
+        if university:
+            payload["universityId"] = universities[university]
+        response = client.post("/api/auth/register", json=payload)
+        assert response.status_code == 201, response.json()
+        return {"Authorization": f"Bearer {response.json()['accessToken']}"}
+
+    return make
 
 
 @pytest.fixture

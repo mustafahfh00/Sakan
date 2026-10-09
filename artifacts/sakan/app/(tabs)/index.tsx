@@ -121,6 +121,24 @@ export default function HomeScreen() {
             <Feather name="chevron-right" size={19} color={colors.mutedForeground} />
           </Pressable>
           <Pressable
+            testID="home-post-listing"
+            accessibilityRole="button"
+            onPress={() => router.push('/listings/new')}
+            style={({ pressed }) => [
+              styles.linkCard,
+              { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius + 5, opacity: pressed ? 0.88 : 1 },
+            ]}
+          >
+            <View style={[styles.linkIcon, { backgroundColor: colors.secondary }]}>
+              <Feather name="plus-square" size={19} color={colors.primary} />
+            </View>
+            <View style={styles.linkCopy}>
+              <Text style={[styles.linkTitle, { color: colors.cardForeground }]}>{t('home.postTitle')}</Text>
+              <Text style={[styles.linkSubtitle, { color: colors.mutedForeground }]}>{t('home.postDescription')}</Text>
+            </View>
+            <Feather name="chevron-right" size={19} color={colors.mutedForeground} />
+          </Pressable>
+          <Pressable
             testID="home-open-roommates"
             accessibilityRole="button"
             onPress={() => router.push('/(tabs)/roommates')}

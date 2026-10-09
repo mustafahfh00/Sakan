@@ -59,4 +59,6 @@ pnpm --filter @workspace/sakan run dev
 
 ## Status
 
-Phase 1 is complete: email/password accounts for students and owners, university selection, editable profiles, and the five-tab app shell. Listings, roommate matching, messaging, and the AI assistant are planned for later phases.
+- **Phase 1 (done):** email/password accounts for students and owners, university selection, editable profiles, five-tab app shell.
+- **Phase 2 (done):** apartment and room listings with photos; search and filters (price, type, bedrooms, furnishing, gender, neighborhood, distance to the student's university); owners can edit, hide, mark rented, confirm availability and remove listings.
+- **Next:** roommate matching, messaging, maps, and the AI housing assistant.

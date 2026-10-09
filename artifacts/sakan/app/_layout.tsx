@@ -5,8 +5,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import * as SecureStore from 'expo-secure-store';
 import { StatusBar } from 'expo-status-bar';
+import { readToken } from '@/utils/tokenStorage';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import {
   Inter_400Regular,
@@ -23,12 +23,16 @@ import {
 } from '@workspace/api-client-react';
 import { AuthProvider, ACCESS_TOKEN_KEY } from '@/contexts/AuthContext';
 
-if (process.env.EXPO_PUBLIC_DOMAIN) {
+// EXPO_PUBLIC_API_URL (e.g. http://localhost:8080) for local development;
+// on Replit, EXPO_PUBLIC_DOMAIN points at the deployed API over HTTPS.
+if (process.env.EXPO_PUBLIC_API_URL) {
+  setBaseUrl(process.env.EXPO_PUBLIC_API_URL);
+} else if (process.env.EXPO_PUBLIC_DOMAIN) {
   setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
 }
 setAuthTokenGetter(async () => {
   try {
-    return await SecureStore.getItemAsync(ACCESS_TOKEN_KEY);
+    return await readToken(ACCESS_TOKEN_KEY);
   } catch {
     return null;
   }
@@ -51,6 +55,7 @@ function RootLayoutNav() {
       <Stack.Screen name="index" />
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="(main)" options={{ headerShown: false }} />
     </Stack>
   );
 }

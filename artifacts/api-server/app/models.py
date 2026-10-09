@@ -16,6 +16,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
     Numeric,
     PrimaryKeyConstraint,
@@ -187,6 +188,7 @@ class Listing(Base):
         Index("listings_status_rent_amount_idx", "status", "rent_amount"),
         Index("listings_neighborhood_id_idx", "neighborhood_id"),
         Index("listings_lat_lng_idx", "lat", "lng"),
+        Index("listings_owner_id_idx", "owner_id"),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -230,11 +232,30 @@ class Listing(Base):
 
 class ListingPhoto(Base):
     __tablename__ = "listing_photos"
+    __table_args__ = (Index("listing_photos_listing_id_idx", "listing_id", "sort_order"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     listing_id: Mapped[uuid.UUID] = listing_fk("listing_id", ondelete="CASCADE", nullable=False)
     url: Mapped[str] = mapped_column(String(2048), nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+
+
+class UploadedPhoto(Base):
+    """Image bytes uploaded from the app, served at /api/photos/{id}.
+
+    Kept in Postgres so the API needs no extra storage service. Listings only
+    store the URL, so moving these to object storage later changes nothing else.
+    """
+
+    __tablename__ = "uploaded_photos"
+    __table_args__ = (Index("uploaded_photos_owner_id_idx", "owner_id"),)
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    owner_id: Mapped[uuid.UUID] = user_fk("owner_id")
+    content_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[dt.datetime] = timestamp_now()
 
 
 class Favorite(Base):

@@ -1,0 +1,26 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { Stack, router } from 'expo-router';
+import { useTranslation } from 'react-i18next';
+import { useCreateListing } from '@workspace/api-client-react';
+import { ListingForm } from '@/components/ListingForm';
+import { invalidateListingQueries } from '@/utils/listings';
+
+export default function NewListingScreen() {
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const create = useCreateListing();
+
+  return (
+    <>
+      <Stack.Screen options={{ title: t('listings.form.newTitle') }} />
+      <ListingForm
+        submitLabel={t('listings.form.create')}
+        onSubmit={async (input) => {
+          const listing = await create.mutateAsync({ data: input });
+          await invalidateListingQueries(queryClient);
+          router.replace(`/listings/${listing.id}`);
+        }}
+      />
+    </>
+  );
+}

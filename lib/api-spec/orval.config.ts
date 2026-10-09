@@ -46,6 +46,12 @@ export default defineConfig({
       override: {
         transformer: titleTransformer,
       },
+      // Multipart uploads need the DOM `Blob` type, which this package doesn't use,
+      // and the app has no form to validate for them.
+      filters: {
+        mode: "exclude",
+        tags: ["photos"],
+      },
     },
     output: {
       workspace: apiZodSrc,

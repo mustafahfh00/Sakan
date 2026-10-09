@@ -1,15 +1,245 @@
+import { Feather } from '@expo/vector-icons';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { router } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FeaturePreview } from '@/components/FeaturePreview';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  getSearchListingsQueryKey,
+  searchListings,
+  type ListingSummary,
+  type SearchListingsParams,
+} from '@workspace/api-client-react';
+import { ListingCard } from '@/components/ListingCard';
+import {
+  DEFAULT_FILTERS,
+  ListingFiltersSheet,
+  countActiveFilters,
+  type ListingFilters,
+} from '@/components/ListingFiltersSheet';
+import { useAuth } from '@/contexts/AuthContext';
+import { useColors } from '@/hooks/useColors';
+import { getErrorMessage } from '@/utils/errors';
+
+const PAGE_SIZE = 20;
+
+function useDebounced<T>(value: T, delayMs: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delayMs);
+    return () => clearTimeout(timer);
+  }, [value, delayMs]);
+  return debounced;
+}
 
 export default function ListingsTab() {
   const { t } = useTranslation();
+  const colors = useColors();
+  const insets = useSafeAreaInsets();
+  const { user } = useAuth();
+  const [text, setText] = useState('');
+  const query = useDebounced(text.trim(), 400);
+  const [filters, setFilters] = useState<ListingFilters>(DEFAULT_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilters = countActiveFilters(filters);
+
+  const params = useMemo<SearchListingsParams>(
+    () => ({
+      ...filters,
+      q: query || undefined,
+      // Students see how far each place is from their university.
+      universityId: user?.universityId ?? undefined,
+      limit: PAGE_SIZE,
+    }),
+    [filters, query, user?.universityId],
+  );
+
+  const search = useInfiniteQuery({
+    queryKey: [...getSearchListingsQueryKey(params), 'infinite'],
+    queryFn: ({ pageParam }) => searchListings({ ...params, offset: pageParam }),
+    initialPageParam: 0,
+    getNextPageParam: (last) => (last.offset + last.items.length < last.total ? last.offset + last.limit : undefined),
+  });
+
+  const items = useMemo(() => search.data?.pages.flatMap((page) => page.items) ?? [], [search.data]);
+  const total = search.data?.pages[0]?.total ?? 0;
+  const openListing = useCallback((id: string) => router.push(`/listings/${id}`), []);
+
+  const renderItem = useCallback(
+    ({ item }: { item: ListingSummary }) => <ListingCard listing={item} onPress={openListing} />,
+    [openListing],
+  );
+
+  const header = (
+    <View style={styles.header}>
+      <Text style={[styles.eyebrow, { color: colors.mutedForeground }]}>SAKAN · SULAIMANI</Text>
+      <Text style={[styles.title, { color: colors.foreground }]}>{t('listings.browseTitle')}</Text>
+      <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>{t('listings.browseSubtitle')}</Text>
+
+      <View style={styles.searchRow}>
+        <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.input }]}>
+          <Feather name="search" size={16} color={colors.mutedForeground} />
+          <TextInput
+            testID="listings-search"
+            value={text}
+            onChangeText={setText}
+            placeholder={t('listings.searchPlaceholder')}
+            placeholderTextColor={colors.mutedForeground}
+            returnKeyType="search"
+            autoCorrect={false}
+            style={[styles.searchInput, { color: colors.foreground }]}
+          />
+          {text ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={t('common.cancel')} onPress={() => setText('')} hitSlop={8}>
+              <Feather name="x-circle" size={16} color={colors.mutedForeground} />
+            </Pressable>
+          ) : null}
+        </View>
+        <Pressable
+          testID="open-filters"
+          accessibilityRole="button"
+          accessibilityLabel={t('listings.filters')}
+          onPress={() => setFiltersOpen(true)}
+          style={[
+            styles.filterButton,
+            { backgroundColor: activeFilters ? colors.primary : colors.card, borderColor: activeFilters ? colors.primary : colors.input },
+          ]}
+        >
+          <Feather name="sliders" size={17} color={activeFilters ? colors.primaryForeground : colors.foreground} />
+          {activeFilters ? (
+            <View style={[styles.badge, { backgroundColor: colors.accent }]}>
+              <Text style={[styles.badgeText, { color: colors.accentForeground }]}>{activeFilters}</Text>
+            </View>
+          ) : null}
+        </Pressable>
+      </View>
+
+      {search.data ? (
+        <Text style={[styles.count, { color: colors.mutedForeground }]}>{t('listings.results', { count: total })}</Text>
+      ) : null}
+    </View>
+  );
+
+  const empty = search.isLoading ? (
+    <ActivityIndicator style={styles.loading} color={colors.primary} />
+  ) : search.isError ? (
+    <View style={styles.emptyState}>
+      <Feather name="wifi-off" size={26} color={colors.mutedForeground} />
+      <Text style={[styles.emptyTitle, { color: colors.foreground }]}>{t('listings.loadError')}</Text>
+      <Text style={[styles.emptyHint, { color: colors.mutedForeground }]}>{getErrorMessage(search.error, '')}</Text>
+      <Pressable testID="listings-retry" accessibilityRole="button" onPress={() => void search.refetch()}>
+        <Text style={[styles.link, { color: colors.primary }]}>{t('common.retry')}</Text>
+      </Pressable>
+    </View>
+  ) : (
+    <View style={styles.emptyState}>
+      <Feather name="search" size={26} color={colors.mutedForeground} />
+      <Text style={[styles.emptyTitle, { color: colors.foreground }]}>{t('listings.empty')}</Text>
+      <Text style={[styles.emptyHint, { color: colors.mutedForeground }]}>{t('listings.emptyHint')}</Text>
+      {activeFilters || text ? (
+        <Pressable
+          testID="listings-clear"
+          accessibilityRole="button"
+          onPress={() => {
+            setFilters(DEFAULT_FILTERS);
+            setText('');
+          }}
+        >
+          <Text style={[styles.link, { color: colors.primary }]}>{t('listings.clearFilters')}</Text>
+        </Pressable>
+      ) : null}
+    </View>
+  );
+
   return (
-    <FeaturePreview
-      icon="home"
-      phase={t('feature.listingsPhase')}
-      title={t('feature.listingsTitle')}
-      description={t('feature.listingsBody')}
-      detail={t('feature.noListings')}
-    />
+    <SafeAreaView className="flex-1 bg-sand" edges={['top', 'left', 'right']}>
+      <FlatList
+        data={items}
+        keyExtractor={(item) => item.id}
+        renderItem={renderItem}
+        ListHeaderComponent={header}
+        ListEmptyComponent={empty}
+        ListFooterComponent={search.isFetchingNextPage ? <ActivityIndicator color={colors.primary} style={styles.footerSpinner} /> : null}
+        ItemSeparatorComponent={Separator}
+        contentContainerStyle={[styles.list, { paddingBottom: Math.max(insets.bottom, 18) + 140 }]}
+        onEndReached={() => {
+          if (search.hasNextPage && !search.isFetchingNextPage) void search.fetchNextPage();
+        }}
+        onEndReachedThreshold={0.6}
+        refreshControl={
+          <RefreshControl
+            refreshing={search.isRefetching && !search.isFetchingNextPage}
+            onRefresh={() => void search.refetch()}
+            tintColor={colors.primary}
+          />
+        }
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        initialNumToRender={6}
+        windowSize={7}
+        removeClippedSubviews
+      />
+
+      <Pressable
+        testID="post-listing"
+        accessibilityRole="button"
+        accessibilityLabel={t('listings.post')}
+        onPress={() => router.push('/listings/new')}
+        style={[styles.fab, { backgroundColor: colors.primary, bottom: Math.max(insets.bottom, 18) + 72 }]}
+      >
+        <Feather name="plus" size={20} color={colors.primaryForeground} />
+        <Text style={[styles.fabText, { color: colors.primaryForeground }]}>{t('listings.post')}</Text>
+      </Pressable>
+
+      <ListingFiltersSheet
+        visible={filtersOpen}
+        filters={filters}
+        gender={user?.gender}
+        hasUniversity={user?.universityId != null}
+        onClose={() => setFiltersOpen(false)}
+        onApply={(next) => {
+          setFilters(next);
+          setFiltersOpen(false);
+        }}
+      />
+    </SafeAreaView>
   );
 }
+
+function Separator() {
+  return <View style={styles.separator} />;
+}
+
+const styles = StyleSheet.create({
+  list: { paddingHorizontal: 20, paddingTop: 14 },
+  header: { gap: 6, marginBottom: 16 },
+  eyebrow: { fontFamily: 'Inter_600SemiBold', fontSize: 10, letterSpacing: 1.2 },
+  title: { fontFamily: 'Inter_700Bold', fontSize: 28, letterSpacing: -0.7 },
+  subtitle: { fontFamily: 'Inter_400Regular', fontSize: 13 },
+  searchRow: { flexDirection: 'row', gap: 10, marginTop: 12 },
+  searchBox: { flex: 1, minHeight: 48, borderWidth: 1, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 9, paddingHorizontal: 13 },
+  searchInput: { flex: 1, fontFamily: 'Inter_400Regular', fontSize: 14, paddingVertical: 10 },
+  filterButton: { width: 48, height: 48, borderRadius: 16, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  badge: { position: 'absolute', top: -5, right: -5, minWidth: 19, height: 19, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
+  badgeText: { fontFamily: 'Inter_700Bold', fontSize: 10 },
+  count: { fontFamily: 'Inter_500Medium', fontSize: 12, marginTop: 6 },
+  separator: { height: 14 },
+  loading: { marginTop: 40 },
+  footerSpinner: { marginVertical: 18 },
+  emptyState: { alignItems: 'center', gap: 8, paddingVertical: 40, paddingHorizontal: 20 },
+  emptyTitle: { fontFamily: 'Inter_700Bold', fontSize: 15, textAlign: 'center' },
+  emptyHint: { fontFamily: 'Inter_400Regular', fontSize: 13, textAlign: 'center', lineHeight: 19 },
+  link: { fontFamily: 'Inter_700Bold', fontSize: 14, marginTop: 6 },
+  fab: { position: 'absolute', right: 20, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 18, height: 50, borderRadius: 25, elevation: 4, shadowColor: '#000', shadowOpacity: 0.18, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  fabText: { fontFamily: 'Inter_600SemiBold', fontSize: 14 },
+});

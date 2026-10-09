@@ -30,6 +30,14 @@ export function setBaseUrl(url: string | null): void {
 }
 
 /**
+ * Turn a path the API returned (e.g. an uploaded photo's `/api/photos/<id>`)
+ * into a full URL an <Image> can load. Absolute URLs are returned unchanged.
+ */
+export function resolveApiUrl(url: string): string {
+  return url.startsWith("/") && _baseUrl ? `${_baseUrl}${url}` : url;
+}
+
+/**
  * Register a getter that supplies a bearer auth token.  Before every fetch
  * the getter is invoked; when it returns a non-null string, an
  * `Authorization: Bearer <token>` header is attached to the request.

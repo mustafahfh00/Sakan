@@ -10,7 +10,7 @@ from .config import get_settings
 from .database import create_engine, create_session_factory
 from .errors import register_error_handlers
 from .rate_limit import FixedWindowRateLimiter
-from .routers import auth, health, places, profile
+from .routers import auth, health, listings, photos, places, profile
 
 logger = logging.getLogger("sakan")
 http_logger = logging.getLogger("sakan.http")
@@ -58,7 +58,8 @@ def create_app() -> FastAPI:
     async def log_and_secure(request: Request, call_next) -> Response:  # type: ignore[no-untyped-def]
         started = time.perf_counter()
         response = await call_next(request)
-        response.headers.update(SECURITY_HEADERS)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)  # a route may override one (e.g. photos)
         # Path only: query strings and headers (tokens) never reach the logs.
         http_logger.info(
             "%s %s -> %s (%.0f ms)",
@@ -70,7 +71,7 @@ def create_app() -> FastAPI:
         return response
 
     register_error_handlers(app)
-    for module in (health, auth, profile, places):
+    for module in (health, auth, profile, places, listings, photos):
         app.include_router(module.router, prefix="/api")
     return app
 

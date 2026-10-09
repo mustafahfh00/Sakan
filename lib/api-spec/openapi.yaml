@@ -16,6 +16,10 @@ tags:
     description: Current user profile
   - name: places
     description: Universities and neighborhoods
+  - name: listings
+    description: Apartments and rooms for rent
+  - name: photos
+    description: Listing photo uploads
 paths:
   /healthz:
     get:
@@ -154,6 +158,237 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/University"
+  /neighborhoods:
+    get:
+      operationId: getNeighborhoods
+      tags: [places]
+      summary: List Sulaimani neighborhoods
+      responses:
+        "200":
+          description: Neighborhood list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Neighborhood"
+  /listings:
+    get:
+      operationId: searchListings
+      tags: [listings]
+      summary: Search active listings
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 } }
+        - { name: type, in: query, required: false, schema: { $ref: "#/components/schemas/ListingType" } }
+        - { name: minRent, in: query, required: false, schema: { type: integer, minimum: 0 } }
+        - { name: maxRent, in: query, required: false, schema: { type: integer, minimum: 0 } }
+        - { name: currency, in: query, required: false, schema: { $ref: "#/components/schemas/Currency" } }
+        - { name: minBedrooms, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 20 } }
+        - { name: furnished, in: query, required: false, schema: { $ref: "#/components/schemas/Furnished" } }
+        - name: forGender
+          in: query
+          required: false
+          description: Only listings open to this gender (or to anyone)
+          schema: { type: string, enum: [male, female] }
+        - { name: neighborhoodId, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - name: universityId
+          in: query
+          required: false
+          description: Adds distanceKm to each result; required for maxDistanceKm and sort=distance
+          schema: { type: integer, minimum: 1 }
+        - { name: maxDistanceKm, in: query, required: false, schema: { type: number, exclusiveMinimum: 0, maximum: 50 } }
+        - name: availableBy
+          in: query
+          required: false
+          description: Only listings available on or before this date
+          schema: { type: string, format: date }
+        - name: sort
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [newest, price_asc, price_desc, distance, recently_confirmed]
+            default: newest
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+      responses:
+        "200":
+          description: One page of matching listings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingPage"
+        "400":
+          description: Invalid filters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    post:
+      operationId: createListing
+      tags: [listings]
+      summary: Post a new listing
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListingInput"
+      responses:
+        "201":
+          description: Listing created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingDetail"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /me/listings:
+    get:
+      operationId: getMyListings
+      tags: [listings]
+      summary: Listings posted by the current user
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The user's listings, newest first (removed ones excluded)
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ListingSummary"
+  /listings/{listingId}:
+    parameters:
+      - { name: listingId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getListing
+      tags: [listings]
+      summary: Get one listing
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Listing details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingDetail"
+        "404":
+          description: Not found, hidden or removed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    patch:
+      operationId: updateListing
+      tags: [listings]
+      summary: Edit a listing or change its status
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ListingUpdate"
+      responses:
+        "200":
+          description: Updated listing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingDetail"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: Not the owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+    delete:
+      operationId: deleteListing
+      tags: [listings]
+      summary: Remove a listing
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Removed
+        "403":
+          description: Not the owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /listings/{listingId}/confirm:
+    parameters:
+      - { name: listingId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: confirmListing
+      tags: [listings]
+      summary: Confirm the listing is still available
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Listing marked active with a fresh lastConfirmedAt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ListingDetail"
+  /photos:
+    post:
+      operationId: uploadPhoto
+      tags: [photos]
+      summary: Upload a listing photo
+      description: Returns a URL to put in a listing's photos. JPEG, PNG or WebP, up to 5 MB.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required: [file]
+      responses:
+        "201":
+          description: Uploaded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PhotoUploadResult"
+        "400":
+          description: Not a supported image
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "413":
+          description: Larger than 5 MB
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
 components:
   securitySchemes:
     bearerAuth:
@@ -305,6 +540,203 @@ components:
         lng:
           type: number
       required: [id, nameEn, nameCkb, nameAr, shortName, lat, lng]
+    NeighborhoodRef:
+      type: object
+      properties:
+        id: { type: integer }
+        nameEn: { type: string }
+        nameCkb: { type: string }
+        nameAr: { type: string }
+      required: [id, nameEn, nameCkb, nameAr]
+    Neighborhood:
+      type: object
+      properties:
+        id: { type: integer }
+        nameEn: { type: string }
+        nameCkb: { type: string }
+        nameAr: { type: string }
+        lat: { type: number }
+        lng: { type: number }
+      required: [id, nameEn, nameCkb, nameAr, lat, lng]
+    ListingType:
+      type: string
+      enum: [apartment, private_room, shared_room]
+    Currency:
+      type: string
+      enum: [IQD, USD]
+    Furnished:
+      type: string
+      enum: ["yes", "no", partial]
+    GenderPreference:
+      type: string
+      enum: [male, female, any]
+    ListingStatus:
+      type: string
+      enum: [active, rented, hidden, removed]
+    Bill:
+      type: string
+      enum: [water, electricity, generator, internet, gas]
+    Amenity:
+      type: string
+      enum: [AC, heating, washing_machine, kitchen, balcony, parking, elevator, security, internet]
+    ListingInput:
+      type: object
+      additionalProperties: false
+      properties:
+        type: { $ref: "#/components/schemas/ListingType" }
+        title: { type: string, minLength: 5, maxLength: 160 }
+        description: { type: string, minLength: 20, maxLength: 3000 }
+        rentAmount: { type: integer, exclusiveMinimum: 0, maximum: 100000000 }
+        currency: { $ref: "#/components/schemas/Currency" }
+        billsIncluded:
+          type: array
+          maxItems: 5
+          items: { $ref: "#/components/schemas/Bill" }
+        deposit: { type: [integer, "null"], minimum: 0, maximum: 100000000 }
+        bedrooms: { type: integer, minimum: 0, maximum: 20 }
+        bathrooms: { type: integer, minimum: 0, maximum: 10 }
+        floor: { type: [integer, "null"], minimum: -3, maximum: 60 }
+        furnished: { $ref: "#/components/schemas/Furnished" }
+        maxOccupants: { type: integer, minimum: 1, maximum: 20 }
+        genderPreference: { $ref: "#/components/schemas/GenderPreference" }
+        neighborhoodId: { type: integer, minimum: 1 }
+        addressText: { type: string, minLength: 3, maxLength: 300 }
+        lat: { type: [number, "null"], minimum: 34.5, maximum: 36.6 }
+        lng: { type: [number, "null"], minimum: 44.5, maximum: 46.4 }
+        showExactLocation: { type: boolean }
+        amenities:
+          type: array
+          maxItems: 9
+          items: { $ref: "#/components/schemas/Amenity" }
+        availableFrom: { type: string, format: date }
+        photos:
+          type: array
+          maxItems: 10
+          description: URLs from POST /photos, or https:// links
+          items: { type: string, maxLength: 2048 }
+      required:
+        [type, title, description, rentAmount, bedrooms, bathrooms, furnished, maxOccupants, neighborhoodId, addressText, availableFrom]
+    ListingUpdate:
+      type: object
+      additionalProperties: false
+      description: Send only the fields to change. Sending photos replaces all photos.
+      properties:
+        type: { $ref: "#/components/schemas/ListingType" }
+        title: { type: string, minLength: 5, maxLength: 160 }
+        description: { type: string, minLength: 20, maxLength: 3000 }
+        rentAmount: { type: integer, exclusiveMinimum: 0, maximum: 100000000 }
+        currency: { $ref: "#/components/schemas/Currency" }
+        billsIncluded:
+          type: array
+          maxItems: 5
+          items: { $ref: "#/components/schemas/Bill" }
+        deposit: { type: [integer, "null"], minimum: 0, maximum: 100000000 }
+        bedrooms: { type: integer, minimum: 0, maximum: 20 }
+        bathrooms: { type: integer, minimum: 0, maximum: 10 }
+        floor: { type: [integer, "null"], minimum: -3, maximum: 60 }
+        furnished: { $ref: "#/components/schemas/Furnished" }
+        maxOccupants: { type: integer, minimum: 1, maximum: 20 }
+        genderPreference: { $ref: "#/components/schemas/GenderPreference" }
+        neighborhoodId: { type: integer, minimum: 1 }
+        addressText: { type: string, minLength: 3, maxLength: 300 }
+        lat: { type: [number, "null"], minimum: 34.5, maximum: 36.6 }
+        lng: { type: [number, "null"], minimum: 44.5, maximum: 46.4 }
+        showExactLocation: { type: boolean }
+        amenities:
+          type: array
+          maxItems: 9
+          items: { $ref: "#/components/schemas/Amenity" }
+        availableFrom: { type: string, format: date }
+        photos:
+          type: array
+          maxItems: 10
+          items: { type: string, maxLength: 2048 }
+        status:
+          type: string
+          enum: [active, rented, hidden]
+    ListingSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        type: { $ref: "#/components/schemas/ListingType" }
+        title: { type: string }
+        rentAmount: { type: integer }
+        currency: { $ref: "#/components/schemas/Currency" }
+        bedrooms: { type: integer }
+        bathrooms: { type: integer }
+        furnished: { $ref: "#/components/schemas/Furnished" }
+        maxOccupants: { type: integer }
+        genderPreference: { $ref: "#/components/schemas/GenderPreference" }
+        neighborhood: { $ref: "#/components/schemas/NeighborhoodRef" }
+        coverPhotoUrl: { type: [string, "null"] }
+        distanceKm:
+          type: [number, "null"]
+          description: Distance to the requested (search) or the viewer's (detail) university
+        availableFrom: { type: string, format: date }
+        status: { $ref: "#/components/schemas/ListingStatus" }
+        lastConfirmedAt: { type: string, format: date-time }
+        createdAt: { type: string, format: date-time }
+      required:
+        [id, type, title, rentAmount, currency, bedrooms, bathrooms, furnished, maxOccupants, genderPreference, neighborhood, coverPhotoUrl, distanceKm, availableFrom, status, lastConfirmedAt, createdAt]
+    ListingLocation:
+      type: object
+      properties:
+        lat: { type: number }
+        lng: { type: number }
+        approximate:
+          type: boolean
+          description: True when this is the neighborhood centre, not the exact address
+      required: [lat, lng, approximate]
+    ListingOwner:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string }
+        role: { type: string, enum: [student, owner, admin] }
+        phone:
+          type: [string, "null"]
+          description: Only set when the owner chose to show their number
+      required: [id, fullName, role, phone]
+    ListingPhoto:
+      type: object
+      properties:
+        id: { type: integer }
+        url: { type: string }
+      required: [id, url]
+    ListingDetail:
+      allOf:
+        - $ref: "#/components/schemas/ListingSummary"
+        - type: object
+          properties:
+            description: { type: string }
+            billsIncluded: { type: array, items: { type: string } }
+            deposit: { type: [integer, "null"] }
+            floor: { type: [integer, "null"] }
+            amenities: { type: array, items: { type: string } }
+            addressText: { type: string }
+            showExactLocation: { type: boolean }
+            location: { $ref: "#/components/schemas/ListingLocation" }
+            photos: { type: array, items: { $ref: "#/components/schemas/ListingPhoto" } }
+            owner: { $ref: "#/components/schemas/ListingOwner" }
+            viewCount: { type: integer }
+            isMine: { type: boolean }
+          required:
+            [description, billsIncluded, deposit, floor, amenities, addressText, showExactLocation, location, photos, owner, viewCount, isMine]
+    ListingPage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/ListingSummary" } }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+      required: [items, total, limit, offset]
+    PhotoUploadResult:
+      type: object
+      properties:
+        url:
+          type: string
+          description: Relative to the API host, e.g. /api/photos/<id>
+      required: [url]
     ErrorEnvelope:
       type: object
       properties:

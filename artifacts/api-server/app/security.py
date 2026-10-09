@@ -36,8 +36,8 @@ def _dummy_hash() -> str:
 
 # bcrypt is deliberately slow (~0.25 s); run it in a worker thread so one sign-in
 # does not block every other request on the event loop.
-async def hash_password(password: str, rounds: int = BCRYPT_ROUNDS) -> str:
-    return await run_in_threadpool(_hash_sync, password, rounds)
+async def hash_password(password: str, rounds: int | None = None) -> str:
+    return await run_in_threadpool(_hash_sync, password, rounds or BCRYPT_ROUNDS)
 
 
 async def verify_password(password: str, password_hash: str) -> bool:

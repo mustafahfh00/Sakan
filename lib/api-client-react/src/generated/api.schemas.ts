@@ -144,6 +144,351 @@ export interface University {
   lng: number;
 }
 
+export interface NeighborhoodRef {
+  id: number;
+  nameEn: string;
+  nameCkb: string;
+  nameAr: string;
+}
+
+export interface Neighborhood {
+  id: number;
+  nameEn: string;
+  nameCkb: string;
+  nameAr: string;
+  lat: number;
+  lng: number;
+}
+
+export type ListingType = typeof ListingType[keyof typeof ListingType];
+
+
+export const ListingType = {
+  apartment: 'apartment',
+  private_room: 'private_room',
+  shared_room: 'shared_room',
+} as const;
+
+export type Currency = typeof Currency[keyof typeof Currency];
+
+
+export const Currency = {
+  IQD: 'IQD',
+  USD: 'USD',
+} as const;
+
+export type Furnished = typeof Furnished[keyof typeof Furnished];
+
+
+export const Furnished = {
+  yes: 'yes',
+  no: 'no',
+  partial: 'partial',
+} as const;
+
+export type GenderPreference = typeof GenderPreference[keyof typeof GenderPreference];
+
+
+export const GenderPreference = {
+  male: 'male',
+  female: 'female',
+  any: 'any',
+} as const;
+
+export type ListingStatus = typeof ListingStatus[keyof typeof ListingStatus];
+
+
+export const ListingStatus = {
+  active: 'active',
+  rented: 'rented',
+  hidden: 'hidden',
+  removed: 'removed',
+} as const;
+
+export type Bill = typeof Bill[keyof typeof Bill];
+
+
+export const Bill = {
+  water: 'water',
+  electricity: 'electricity',
+  generator: 'generator',
+  internet: 'internet',
+  gas: 'gas',
+} as const;
+
+export type Amenity = typeof Amenity[keyof typeof Amenity];
+
+
+export const Amenity = {
+  AC: 'AC',
+  heating: 'heating',
+  washing_machine: 'washing_machine',
+  kitchen: 'kitchen',
+  balcony: 'balcony',
+  parking: 'parking',
+  elevator: 'elevator',
+  security: 'security',
+  internet: 'internet',
+} as const;
+
+export interface ListingInput {
+  type: ListingType;
+  /**
+     * @minLength 5
+     * @maxLength 160
+     */
+  title: string;
+  /**
+     * @minLength 20
+     * @maxLength 3000
+     */
+  description: string;
+  /**
+     * @maximum 100000000
+     * @exclusiveMinimum 0
+     */
+  rentAmount: number;
+  currency?: Currency;
+  /** @maxItems 5 */
+  billsIncluded?: Bill[];
+  /**
+     * @minimum 0
+     * @maximum 100000000
+     * @nullable
+     */
+  deposit?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 20
+     */
+  bedrooms: number;
+  /**
+     * @minimum 0
+     * @maximum 10
+     */
+  bathrooms: number;
+  /**
+     * @minimum -3
+     * @maximum 60
+     * @nullable
+     */
+  floor?: number | null;
+  furnished: Furnished;
+  /**
+     * @minimum 1
+     * @maximum 20
+     */
+  maxOccupants: number;
+  genderPreference?: GenderPreference;
+  /** @minimum 1 */
+  neighborhoodId: number;
+  /**
+     * @minLength 3
+     * @maxLength 300
+     */
+  addressText: string;
+  /**
+     * @minimum 34.5
+     * @maximum 36.6
+     * @nullable
+     */
+  lat?: number | null;
+  /**
+     * @minimum 44.5
+     * @maximum 46.4
+     * @nullable
+     */
+  lng?: number | null;
+  showExactLocation?: boolean;
+  /** @maxItems 9 */
+  amenities?: Amenity[];
+  availableFrom: string;
+  /**
+     * URLs from POST /photos, or https:// links
+     * @maxItems 10
+     * @items.maxLength 2048
+     */
+  photos?: string[];
+}
+
+export type ListingUpdateStatus = typeof ListingUpdateStatus[keyof typeof ListingUpdateStatus];
+
+
+export const ListingUpdateStatus = {
+  active: 'active',
+  rented: 'rented',
+  hidden: 'hidden',
+} as const;
+
+/**
+ * Send only the fields to change. Sending photos replaces all photos.
+ */
+export interface ListingUpdate {
+  type?: ListingType;
+  /**
+     * @minLength 5
+     * @maxLength 160
+     */
+  title?: string;
+  /**
+     * @minLength 20
+     * @maxLength 3000
+     */
+  description?: string;
+  /**
+     * @maximum 100000000
+     * @exclusiveMinimum 0
+     */
+  rentAmount?: number;
+  currency?: Currency;
+  /** @maxItems 5 */
+  billsIncluded?: Bill[];
+  /**
+     * @minimum 0
+     * @maximum 100000000
+     * @nullable
+     */
+  deposit?: number | null;
+  /**
+     * @minimum 0
+     * @maximum 20
+     */
+  bedrooms?: number;
+  /**
+     * @minimum 0
+     * @maximum 10
+     */
+  bathrooms?: number;
+  /**
+     * @minimum -3
+     * @maximum 60
+     * @nullable
+     */
+  floor?: number | null;
+  furnished?: Furnished;
+  /**
+     * @minimum 1
+     * @maximum 20
+     */
+  maxOccupants?: number;
+  genderPreference?: GenderPreference;
+  /** @minimum 1 */
+  neighborhoodId?: number;
+  /**
+     * @minLength 3
+     * @maxLength 300
+     */
+  addressText?: string;
+  /**
+     * @minimum 34.5
+     * @maximum 36.6
+     * @nullable
+     */
+  lat?: number | null;
+  /**
+     * @minimum 44.5
+     * @maximum 46.4
+     * @nullable
+     */
+  lng?: number | null;
+  showExactLocation?: boolean;
+  /** @maxItems 9 */
+  amenities?: Amenity[];
+  availableFrom?: string;
+  /**
+     * @maxItems 10
+     * @items.maxLength 2048
+     */
+  photos?: string[];
+  status?: ListingUpdateStatus;
+}
+
+export interface ListingSummary {
+  id: string;
+  type: ListingType;
+  title: string;
+  rentAmount: number;
+  currency: Currency;
+  bedrooms: number;
+  bathrooms: number;
+  furnished: Furnished;
+  maxOccupants: number;
+  genderPreference: GenderPreference;
+  neighborhood: NeighborhoodRef;
+  /** @nullable */
+  coverPhotoUrl: string | null;
+  /**
+     * Distance to the requested (search) or the viewer's (detail) university
+     * @nullable
+     */
+  distanceKm: number | null;
+  availableFrom: string;
+  status: ListingStatus;
+  lastConfirmedAt: string;
+  createdAt: string;
+}
+
+export interface ListingLocation {
+  lat: number;
+  lng: number;
+  /** True when this is the neighborhood centre, not the exact address */
+  approximate: boolean;
+}
+
+export type ListingOwnerRole = typeof ListingOwnerRole[keyof typeof ListingOwnerRole];
+
+
+export const ListingOwnerRole = {
+  student: 'student',
+  owner: 'owner',
+  admin: 'admin',
+} as const;
+
+export interface ListingOwner {
+  id: string;
+  fullName: string;
+  role: ListingOwnerRole;
+  /**
+     * Only set when the owner chose to show their number
+     * @nullable
+     */
+  phone: string | null;
+}
+
+export interface ListingPhoto {
+  id: number;
+  url: string;
+}
+
+export type ListingDetail = ListingSummary & ({
+  description: string;
+  billsIncluded: string[];
+  /** @nullable */
+  deposit: number | null;
+  /** @nullable */
+  floor: number | null;
+  amenities: string[];
+  addressText: string;
+  showExactLocation: boolean;
+  location: ListingLocation;
+  photos: ListingPhoto[];
+  owner: ListingOwner;
+  viewCount: number;
+  isMine: boolean;
+});
+
+export interface ListingPage {
+  items: ListingSummary[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface PhotoUploadResult {
+  /** Relative to the API host, e.g. /api/photos/<id> */
+  url: string;
+}
+
 export type ErrorEnvelopeError = {
   code: string;
   message: string;
@@ -152,4 +497,83 @@ export type ErrorEnvelopeError = {
 export interface ErrorEnvelope {
   error: ErrorEnvelopeError;
 }
+
+export type SearchListingsParams = {
+/**
+ * @maxLength 100
+ */
+q?: string;
+type?: ListingType;
+/**
+ * @minimum 0
+ */
+minRent?: number;
+/**
+ * @minimum 0
+ */
+maxRent?: number;
+currency?: Currency;
+/**
+ * @minimum 0
+ * @maximum 20
+ */
+minBedrooms?: number;
+furnished?: Furnished;
+/**
+ * Only listings open to this gender (or to anyone)
+ */
+forGender?: SearchListingsForGender;
+/**
+ * @minimum 1
+ */
+neighborhoodId?: number;
+/**
+ * Adds distanceKm to each result; required for maxDistanceKm and sort=distance
+ * @minimum 1
+ */
+universityId?: number;
+/**
+ * @maximum 50
+ * @exclusiveMinimum 0
+ */
+maxDistanceKm?: number;
+/**
+ * Only listings available on or before this date
+ */
+availableBy?: string;
+sort?: SearchListingsSort;
+/**
+ * @minimum 1
+ * @maximum 50
+ */
+limit?: number;
+/**
+ * @minimum 0
+ * @maximum 10000
+ */
+offset?: number;
+};
+
+export type SearchListingsForGender = typeof SearchListingsForGender[keyof typeof SearchListingsForGender];
+
+
+export const SearchListingsForGender = {
+  male: 'male',
+  female: 'female',
+} as const;
+
+export type SearchListingsSort = typeof SearchListingsSort[keyof typeof SearchListingsSort];
+
+
+export const SearchListingsSort = {
+  newest: 'newest',
+  price_asc: 'price_asc',
+  price_desc: 'price_desc',
+  distance: 'distance',
+  recently_confirmed: 'recently_confirmed',
+} as const;
+
+export type UploadPhotoBody = {
+  file: Blob | File;
+};
 

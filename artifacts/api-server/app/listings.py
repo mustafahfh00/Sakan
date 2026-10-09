@@ -1,0 +1,312 @@
+"""Listing queries shared by the listings routes."""
+
+import uuid
+from typing import Any
+
+from sqlalchemy import Float, Select, cast, func, null, or_, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.sql.elements import ColumnElement
+
+from .errors import ApiError
+from .models import Listing, ListingPhoto, Neighborhood, University, UploadedPhoto, User
+from .schemas import (
+    UPLOADED_PHOTO_RE,
+    ListingDetail,
+    ListingLocation,
+    ListingOwner,
+    ListingPage,
+    ListingPhoto as ListingPhotoOut,
+    ListingSearchParams,
+    ListingSummary,
+)
+
+EARTH_RADIUS_KM = 6371.0
+
+LISTING_NOT_FOUND = ApiError(404, "LISTING_NOT_FOUND", "This listing is no longer available.")
+
+# API field name -> listings table column
+COLUMNS = {
+    "type": "type",
+    "title": "title",
+    "description": "description",
+    "rentAmount": "rent_amount",
+    "currency": "currency",
+    "billsIncluded": "bills_included",
+    "deposit": "deposit",
+    "bedrooms": "bedrooms",
+    "bathrooms": "bathrooms",
+    "floor": "floor",
+    "furnished": "furnished",
+    "maxOccupants": "max_occupants",
+    "genderPreference": "gender_preference",
+    "neighborhoodId": "neighborhood_id",
+    "addressText": "address_text",
+    "lat": "lat",
+    "lng": "lng",
+    "showExactLocation": "show_exact_location",
+    "amenities": "amenities",
+    "availableFrom": "available_from",
+    "status": "status",
+}
+
+# A listing without its own pin is placed at its neighborhood's centre.
+_lat = cast(func.coalesce(Listing.lat, Neighborhood.lat), Float)
+_lng = cast(func.coalesce(Listing.lng, Neighborhood.lng), Float)
+
+
+def distance_km(lat: float, lng: float) -> ColumnElement[float]:
+    """Great-circle (haversine) distance in km from (lat, lng) to each listing."""
+    half_dlat = func.radians(_lat - lat) / 2
+    half_dlng = func.radians(_lng - lng) / 2
+    a = func.power(func.sin(half_dlat), 2) + func.cos(func.radians(lat)) * func.cos(
+        func.radians(_lat)
+    ) * func.power(func.sin(half_dlng), 2)
+    return 2 * EARTH_RADIUS_KM * func.asin(func.least(1.0, func.sqrt(a)))
+
+
+_cover_photo = (
+    select(ListingPhoto.url)
+    .where(ListingPhoto.listing_id == Listing.id)
+    .order_by(ListingPhoto.sort_order, ListingPhoto.id)
+    .limit(1)
+    .correlate(Listing)
+    .scalar_subquery()
+)
+
+
+def _summary_query(distance: ColumnElement[float] | None) -> Select[Any]:
+    return (
+        select(
+            Listing,
+            Neighborhood.id.label("n_id"),
+            Neighborhood.name_en.label("n_en"),
+            Neighborhood.name_ckb.label("n_ckb"),
+            Neighborhood.name_ar.label("n_ar"),
+            Neighborhood.lat.label("n_lat"),
+            Neighborhood.lng.label("n_lng"),
+            _cover_photo.label("cover"),
+            # An untyped NULL comes back as text; cast so the column is always a float.
+            (distance if distance is not None else cast(null(), Float)).label("distance"),
+        )
+        .join(Neighborhood, Listing.neighborhood_id == Neighborhood.id)
+        .join(User, Listing.owner_id == User.id)
+    )
+
+
+def _summary_fields(row: Any) -> dict[str, Any]:
+    listing: Listing = row.Listing
+    return {
+        "id": listing.id,
+        "type": listing.type,
+        "title": listing.title,
+        "rentAmount": listing.rent_amount,
+        "currency": listing.currency,
+        "bedrooms": listing.bedrooms,
+        "bathrooms": listing.bathrooms,
+        "furnished": listing.furnished,
+        "maxOccupants": listing.max_occupants,
+        "genderPreference": listing.gender_preference,
+        "neighborhood": {"id": row.n_id, "nameEn": row.n_en, "nameCkb": row.n_ckb, "nameAr": row.n_ar},
+        "coverPhotoUrl": row.cover,
+        "distanceKm": round(row.distance, 1) if row.distance is not None else None,
+        "availableFrom": listing.available_from,
+        "status": listing.status,
+        "lastConfirmedAt": listing.last_confirmed_at,
+        "createdAt": listing.created_at,
+    }
+
+
+async def university_coordinates(session: AsyncSession, university_id: int) -> tuple[float, float]:
+    row = (
+        await session.execute(select(University.lat, University.lng).where(University.id == university_id))
+    ).one_or_none()
+    if row is None:
+        raise ApiError(400, "INVALID_UNIVERSITY", "Choose a listed university.")
+    return row.lat, row.lng
+
+
+def _escape_like(text: str) -> str:
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+async def search(session: AsyncSession, params: ListingSearchParams) -> ListingPage:
+    distance = None
+    if params.universityId is not None:
+        distance = distance_km(*await university_coordinates(session, params.universityId))
+
+    query = _summary_query(distance).where(Listing.status == "active", User.is_banned.is_(False))
+
+    if params.q:
+        pattern = f"%{_escape_like(params.q)}%"
+        query = query.where(
+            or_(
+                Listing.title.ilike(pattern, escape="\\"),
+                Listing.description.ilike(pattern, escape="\\"),
+                Listing.address_text.ilike(pattern, escape="\\"),
+                Neighborhood.name_en.ilike(pattern, escape="\\"),
+            )
+        )
+    if params.type:
+        query = query.where(Listing.type == params.type)
+    if params.minRent is not None or params.maxRent is not None or params.currency:
+        # Rents in different currencies can't be compared, so a price range applies to one currency.
+        query = query.where(Listing.currency == (params.currency or "IQD"))
+    if params.minRent is not None:
+        query = query.where(Listing.rent_amount >= params.minRent)
+    if params.maxRent is not None:
+        query = query.where(Listing.rent_amount <= params.maxRent)
+    if params.minBedrooms is not None:
+        query = query.where(Listing.bedrooms >= params.minBedrooms)
+    if params.furnished:
+        query = query.where(Listing.furnished == params.furnished)
+    if params.forGender:
+        query = query.where(Listing.gender_preference.in_([params.forGender, "any"]))
+    if params.neighborhoodId is not None:
+        query = query.where(Listing.neighborhood_id == params.neighborhoodId)
+    if params.availableBy is not None:
+        query = query.where(Listing.available_from <= params.availableBy)
+    if distance is not None and params.maxDistanceKm is not None:
+        query = query.where(distance <= params.maxDistanceKm)
+
+    total = await session.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
+
+    order = {
+        "newest": [Listing.created_at.desc()],
+        "price_asc": [Listing.rent_amount.asc()],
+        "price_desc": [Listing.rent_amount.desc()],
+        "distance": [distance.asc()] if distance is not None else [],
+        "recently_confirmed": [Listing.last_confirmed_at.desc()],
+    }[params.sort]
+    rows = (await session.execute(query.order_by(*order, Listing.id).limit(params.limit).offset(params.offset))).all()
+
+    return ListingPage(
+        items=[ListingSummary.model_validate(_summary_fields(row)) for row in rows],
+        total=total or 0,
+        limit=params.limit,
+        offset=params.offset,
+    )
+
+
+async def my_listings(session: AsyncSession, owner_id: uuid.UUID) -> list[ListingSummary]:
+    rows = (
+        await session.execute(
+            _summary_query(None)
+            .where(Listing.owner_id == owner_id, Listing.status != "removed")
+            .order_by(Listing.created_at.desc())
+        )
+    ).all()
+    return [ListingSummary.model_validate(_summary_fields(row)) for row in rows]
+
+
+async def detail(session: AsyncSession, listing_id: uuid.UUID, viewer) -> ListingDetail:  # type: ignore[no-untyped-def]
+    """Full listing as `viewer` (a row from profiles.active_user) is allowed to see it."""
+    distance = None
+    if viewer.university_id is not None:
+        distance = distance_km(*await university_coordinates(session, viewer.university_id))
+
+    row = (
+        await session.execute(
+            _summary_query(distance)
+            .add_columns(
+                User.full_name.label("owner_name"),
+                User.role.label("owner_role"),
+                User.phone.label("owner_phone"),
+                User.phone_visible.label("owner_phone_visible"),
+                User.is_banned.label("owner_banned"),
+            )
+            .where(Listing.id == listing_id)
+            # Re-read even if this session already loaded the listing before an UPDATE.
+            .execution_options(populate_existing=True)
+        )
+    ).one_or_none()
+    if row is None:
+        raise LISTING_NOT_FOUND
+
+    listing: Listing = row.Listing
+    is_mine = listing.owner_id == viewer.id
+    privileged = is_mine or viewer.role == "admin"
+    if listing.status == "removed" and viewer.role != "admin":
+        raise LISTING_NOT_FOUND
+    if (listing.status == "hidden" or row.owner_banned) and not privileged:
+        raise LISTING_NOT_FOUND
+
+    view_count = listing.view_count
+    if not is_mine:
+        # Increment in SQL so simultaneous views aren't lost.
+        await session.execute(
+            update(Listing)
+            .where(Listing.id == listing.id)
+            .values(view_count=Listing.view_count + 1)
+            .execution_options(synchronize_session=False)
+        )
+        await session.commit()
+        view_count += 1
+
+    photos = (
+        await session.execute(
+            select(ListingPhoto.id, ListingPhoto.url)
+            .where(ListingPhoto.listing_id == listing.id)
+            .order_by(ListingPhoto.sort_order, ListingPhoto.id)
+        )
+    ).all()
+
+    exact = listing.lat is not None and listing.lng is not None and (listing.show_exact_location or privileged)
+    location = (
+        ListingLocation(lat=listing.lat, lng=listing.lng, approximate=False)
+        if exact
+        else ListingLocation(lat=row.n_lat, lng=row.n_lng, approximate=True)
+    )
+
+    return ListingDetail.model_validate(
+        {
+            **_summary_fields(row),
+            "description": listing.description,
+            "billsIncluded": listing.bills_included,
+            "deposit": listing.deposit,
+            "floor": listing.floor,
+            "amenities": listing.amenities,
+            "addressText": listing.address_text,
+            "showExactLocation": listing.show_exact_location,
+            "location": location,
+            "photos": [ListingPhotoOut(id=p.id, url=p.url) for p in photos],
+            "owner": ListingOwner(
+                id=listing.owner_id,
+                fullName=row.owner_name,
+                role=row.owner_role,
+                phone=row.owner_phone if (row.owner_phone_visible or privileged) else None,
+            ),
+            "viewCount": view_count,
+            "isMine": is_mine,
+        }
+    )
+
+
+async def check_neighborhood(session: AsyncSession, neighborhood_id: int) -> None:
+    if await session.scalar(select(Neighborhood.id).where(Neighborhood.id == neighborhood_id)) is None:
+        raise ApiError(400, "INVALID_NEIGHBORHOOD", "Choose a listed neighborhood.")
+
+
+async def check_photos(session: AsyncSession, urls: list[str], owner_id: uuid.UUID) -> None:
+    """Uploaded photos (/api/photos/...) must have been uploaded by this user."""
+    ids = {uuid.UUID(url.rsplit("/", 1)[1]) for url in urls if UPLOADED_PHOTO_RE.match(url)}
+    if not ids:
+        return
+    owned = await session.scalar(
+        select(func.count()).where(UploadedPhoto.id.in_(ids), UploadedPhoto.owner_id == owner_id)
+    )
+    if owned != len(ids):
+        raise ApiError(400, "INVALID_PHOTO", "One of the photos could not be found. Upload it again.")
+
+
+def photo_rows(listing_id: uuid.UUID, urls: list[str]) -> list[dict[str, Any]]:
+    return [{"listing_id": listing_id, "url": url, "sort_order": index} for index, url in enumerate(urls)]
+
+
+async def owned_listing(session: AsyncSession, listing_id: uuid.UUID, viewer) -> Listing:  # type: ignore[no-untyped-def]
+    """A listing the viewer may change: their own, or any if they are an admin."""
+    listing = await session.get(Listing, listing_id)
+    if listing is None or listing.status == "removed":
+        raise LISTING_NOT_FOUND
+    if listing.owner_id != viewer.id and viewer.role != "admin":
+        raise ApiError(403, "NOT_LISTING_OWNER", "Only the owner can change this listing.")
+    return listing

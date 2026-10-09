@@ -6,7 +6,6 @@ import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
-  Alert,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -20,6 +19,7 @@ import { FormField } from '@/components/FormField';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
+import { confirmAction } from '@/utils/dialogs';
 import { getErrorMessage } from '@/utils/errors';
 
 export default function ProfileTab() {
@@ -71,16 +71,16 @@ export default function ProfileTab() {
   });
 
   const confirmSignOut = () => {
-    Alert.alert(t('common.signOut'), t('profile.signOutConfirm'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('common.signOut'),
-        style: 'destructive',
-        onPress: () => {
-          void signOut().then(() => router.replace('/(auth)/login'));
-        },
+    confirmAction({
+      title: t('common.signOut'),
+      message: t('profile.signOutConfirm'),
+      confirmLabel: t('common.signOut'),
+      cancelLabel: t('common.cancel'),
+      destructive: true,
+      onConfirm: () => {
+        void signOut().then(() => router.replace('/(auth)/login'));
       },
-    ]);
+    });
   };
 
   if (isLoadingProfile || !user) {
@@ -295,6 +295,25 @@ export default function ProfileTab() {
             </View>
           )}
         </View>
+
+        <Pressable
+          testID="open-my-listings"
+          accessibilityRole="button"
+          onPress={() => router.push('/my-listings')}
+          style={({ pressed }) => [
+            styles.languageRow,
+            { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius + 6, opacity: pressed ? 0.88 : 1 },
+          ]}
+        >
+          <View style={[styles.languageIcon, { backgroundColor: colors.secondary }]}>
+            <Feather name="home" size={18} color={colors.primary} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={[styles.detailLabel, { color: colors.cardForeground }]}>{t('profile.myListings')}</Text>
+            <Text style={[styles.detailValue, { color: colors.mutedForeground }]}>{t('profile.myListingsHint')}</Text>
+          </View>
+          <Feather name="chevron-right" size={19} color={colors.mutedForeground} />
+        </Pressable>
 
         <View style={[styles.languageRow, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius + 6 }]}>
           <View style={[styles.languageIcon, { backgroundColor: colors.secondary }]}>

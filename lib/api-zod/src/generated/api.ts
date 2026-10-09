@@ -166,3 +166,496 @@ export const GetUniversitiesResponseItem = zod.object({
 export const GetUniversitiesResponse = zod.array(GetUniversitiesResponseItem)
 
 
+/**
+ * @summary List Sulaimani neighborhoods
+ */
+export const GetNeighborhoodsResponseItem = zod.object({
+  "id": zod.number().int(),
+  "nameEn": zod.string(),
+  "nameCkb": zod.string(),
+  "nameAr": zod.string(),
+  "lat": zod.number(),
+  "lng": zod.number()
+})
+export const GetNeighborhoodsResponse = zod.array(GetNeighborhoodsResponseItem)
+
+
+/**
+ * @summary Search active listings
+ */
+export const searchListingsQueryQMax = 100;
+
+export const searchListingsQueryMinRentMin = 0;
+
+export const searchListingsQueryMaxRentMin = 0;
+
+export const searchListingsQueryMinBedroomsMin = 0;
+export const searchListingsQueryMinBedroomsMax = 20;
+
+
+
+export const searchListingsQueryMaxDistanceKmExclusiveMin = 0;
+export const searchListingsQueryMaxDistanceKmMax = 50;
+
+export const searchListingsQuerySortDefault = `newest`;
+export const searchListingsQueryLimitDefault = 20;
+export const searchListingsQueryLimitMax = 50;
+
+export const searchListingsQueryOffsetDefault = 0;
+export const searchListingsQueryOffsetMin = 0;
+export const searchListingsQueryOffsetMax = 10000;
+
+
+
+export const SearchListingsQueryParams = zod.object({
+  "q": zod.coerce.string().max(searchListingsQueryQMax).optional(),
+  "type": zod.enum(['apartment', 'private_room', 'shared_room']).optional(),
+  "minRent": zod.coerce.number().int().min(searchListingsQueryMinRentMin).optional(),
+  "maxRent": zod.coerce.number().int().min(searchListingsQueryMaxRentMin).optional(),
+  "currency": zod.enum(['IQD', 'USD']).optional(),
+  "minBedrooms": zod.coerce.number().int().min(searchListingsQueryMinBedroomsMin).max(searchListingsQueryMinBedroomsMax).optional(),
+  "furnished": zod.enum(['yes', 'no', 'partial']).optional(),
+  "forGender": zod.enum(['male', 'female']).optional().describe('Only listings open to this gender (or to anyone)'),
+  "neighborhoodId": zod.coerce.number().int().min(1).optional(),
+  "universityId": zod.coerce.number().int().min(1).optional().describe('Adds distanceKm to each result; required for maxDistanceKm and sort=distance'),
+  "maxDistanceKm": zod.coerce.number().gt(searchListingsQueryMaxDistanceKmExclusiveMin).max(searchListingsQueryMaxDistanceKmMax).optional(),
+  "availableBy": zod.date().optional().describe('Only listings available on or before this date'),
+  "sort": zod.enum(['newest', 'price_asc', 'price_desc', 'distance', 'recently_confirmed']).default(searchListingsQuerySortDefault),
+  "limit": zod.coerce.number().int().min(1).max(searchListingsQueryLimitMax).default(searchListingsQueryLimitDefault),
+  "offset": zod.coerce.number().int().min(searchListingsQueryOffsetMin).max(searchListingsQueryOffsetMax).default(searchListingsQueryOffsetDefault)
+})
+
+export const SearchListingsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "type": zod.enum(['apartment', 'private_room', 'shared_room']),
+  "title": zod.string(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "bedrooms": zod.number().int(),
+  "bathrooms": zod.number().int(),
+  "furnished": zod.enum(['yes', 'no', 'partial']),
+  "maxOccupants": zod.number().int(),
+  "genderPreference": zod.enum(['male', 'female', 'any']),
+  "neighborhood": zod.object({
+  "id": zod.number().int(),
+  "nameEn": zod.string(),
+  "nameCkb": zod.string(),
+  "nameAr": zod.string()
+}),
+  "coverPhotoUrl": zod.string().nullable(),
+  "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "availableFrom": zod.coerce.date(),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
+  "lastConfirmedAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date()
+})),
+  "total": zod.number().int(),
+  "limit": zod.number().int(),
+  "offset": zod.number().int()
+})
+
+
+/**
+ * @summary Post a new listing
+ */
+export const createListingBodyTitleMin = 5;
+export const createListingBodyTitleMax = 160;
+
+export const createListingBodyDescriptionMin = 20;
+export const createListingBodyDescriptionMax = 3000;
+
+export const createListingBodyRentAmountExclusiveMin = 0;
+export const createListingBodyRentAmountMax = 100000000;
+
+export const createListingBodyBillsIncludedMax = 5;
+
+export const createListingBodyDepositMin = 0;
+export const createListingBodyDepositMax = 100000000;
+
+export const createListingBodyBedroomsMin = 0;
+export const createListingBodyBedroomsMax = 20;
+
+export const createListingBodyBathroomsMin = 0;
+export const createListingBodyBathroomsMax = 10;
+
+export const createListingBodyFloorMin = -3;
+export const createListingBodyFloorMax = 60;
+
+export const createListingBodyMaxOccupantsMax = 20;
+
+
+export const createListingBodyAddressTextMin = 3;
+export const createListingBodyAddressTextMax = 300;
+
+export const createListingBodyLatMin = 34.5;
+export const createListingBodyLatMax = 36.6;
+
+export const createListingBodyLngMin = 44.5;
+export const createListingBodyLngMax = 46.4;
+
+export const createListingBodyAmenitiesMax = 9;
+
+export const createListingBodyPhotosItemMax = 2048;
+
+export const createListingBodyPhotosMax = 10;
+
+
+
+export const CreateListingBody = zod.object({
+  "type": zod.enum(['apartment', 'private_room', 'shared_room']),
+  "title": zod.string().min(createListingBodyTitleMin).max(createListingBodyTitleMax),
+  "description": zod.string().min(createListingBodyDescriptionMin).max(createListingBodyDescriptionMax),
+  "rentAmount": zod.number().int().gt(createListingBodyRentAmountExclusiveMin).max(createListingBodyRentAmountMax),
+  "currency": zod.enum(['IQD', 'USD']).optional(),
+  "billsIncluded": zod.array(zod.enum(['water', 'electricity', 'generator', 'internet', 'gas'])).max(createListingBodyBillsIncludedMax).optional(),
+  "deposit": zod.number().int().min(createListingBodyDepositMin).max(createListingBodyDepositMax).nullish(),
+  "bedrooms": zod.number().int().min(createListingBodyBedroomsMin).max(createListingBodyBedroomsMax),
+  "bathrooms": zod.number().int().min(createListingBodyBathroomsMin).max(createListingBodyBathroomsMax),
+  "floor": zod.number().int().min(createListingBodyFloorMin).max(createListingBodyFloorMax).nullish(),
+  "furnished": zod.enum(['yes', 'no', 'partial']),
+  "maxOccupants": zod.number().int().min(1).max(createListingBodyMaxOccupantsMax),
+  "genderPreference": zod.enum(['male', 'female', 'any']).optional(),
+  "neighborhoodId": zod.number().int().min(1),
+  "addressText": zod.string().min(createListingBodyAddressTextMin).max(createListingBodyAddressTextMax),
+  "lat": zod.number().min(createListingBodyLatMin).max(createListingBodyLatMax).nullish(),
+  "lng": zod.number().min(createListingBodyLngMin).max(createListingBodyLngMax).nullish(),
+  "showExactLocation": zod.boolean().optional(),
+  "amenities": zod.array(zod.enum(['AC', 'heating', 'washing_machine', 'kitchen', 'balcony', 'parking', 'elevator', 'security', 'internet'])).max(createListingBodyAmenitiesMax).optional(),
+  "availableFrom": zod.coerce.date(),
+  "photos": zod.array(zod.string().max(createListingBodyPhotosItemMax)).max(createListingBodyPhotosMax).optional().describe('URLs from POST /photos, or https:// links')
+})
+
+export const CreateListingResponse = zod.object({
+  "id": zod.string().uuid(),
+  "type": zod.enum(['apartment', 'private_room', 'shared_room']),
+  "title": zod.string(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "bedrooms": zod.number().int(),
+  "bathrooms": zod.number().int(),
+  "furnished": zod.enum(['yes', 'no', 'partial']),
+  "maxOccupants": zod.number().int(),
+  "genderPreference": zod.enum(['male', 'female', 'any']),
+  "neighborhood": zod.object({
+  "id": zod.number().int(),
+  "nameEn": zod.string(),
+  "nameCkb": zod.string(),
+  "nameAr": zod.string()
+}),
+  "coverPhotoUrl": zod.string().nullable(),
+  "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "availableFrom": zod.coerce.date(),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
+  "lastConfirmedAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "description": zod.string(),
+  "billsIncluded": zod.array(zod.string()),
+  "deposit": zod.number().int().nullable(),
+  "floor": zod.number().int().nullable(),
+  "amenities": zod.array(zod.string()),
+  "addressText": zod.string(),
+  "showExactLocation": zod.boolean(),
+  "location": zod.object({
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
+}),
+  "photos": zod.array(zod.object({
+  "id": zod.number().int(),
+  "url": zod.string()
+})),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin']),
+  "phone": zod.string().nullable().describe('Only set when the owner chose to show their number')
+}),
+  "viewCount": zod.number().int(),
+  "isMine": zod.boolean()
+}))
+
+
+/**
+ * @summary Listings posted by the current user
+ */
+export const GetMyListingsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "type": zod.enum(['apartment', 'private_room', 'shared_room']),
+  "title": zod.string(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "bedrooms": zod.number().int(),
+  "bathrooms": zod.number().int(),
+  "furnished": zod.enum(['yes', 'no', 'partial']),
+  "maxOccupants": zod.number().int(),
+  "genderPreference": zod.enum(['male', 'female', 'any']),
+  "neighborhood": zod.object({
+  "id": zod.number().int(),
+  "nameEn": zod.string(),
+  "nameCkb": zod.string(),
+  "nameAr": zod.string()
+}),
+  "coverPhotoUrl": zod.string().nullable(),
+  "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "availableFrom": zod.coerce.date(),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
+  "lastConfirmedAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date()
+})
+export const GetMyListingsResponse = zod.array(GetMyListingsResponseItem)
+
+
+/**
+ * @summary Get one listing
+ */
+export const GetListingParams = zod.object({
+  "listingId": zod.coerce.string().uuid()
+})
+
+export const GetListingResponse = zod.object({
+  "id": zod.string().uuid(),
+  "type": zod.enum(['apartment', 'private_room', 'shared_room']),
+  "title": zod.string(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "bedrooms": zod.number().int(),
+  "bathrooms": zod.number().int(),
+  "furnished": zod.enum(['yes', 'no', 'partial']),
+  "maxOccupants": zod.number().int(),
+  "genderPreference": zod.enum(['male', 'female', 'any']),
+  "neighborhood": zod.object({
+  "id": zod.number().int(),
+  "nameEn": zod.string(),
+  "nameCkb": zod.string(),
+  "nameAr": zod.string()
+}),
+  "coverPhotoUrl": zod.string().nullable(),
+  "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "availableFrom": zod.coerce.date(),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
+  "lastConfirmedAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "description": zod.string(),
+  "billsIncluded": zod.array(zod.string()),
+  "deposit": zod.number().int().nullable(),
+  "floor": zod.number().int().nullable(),
+  "amenities": zod.array(zod.string()),
+  "addressText": zod.string(),
+  "showExactLocation": zod.boolean(),
+  "location": zod.object({
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
+}),
+  "photos": zod.array(zod.object({
+  "id": zod.number().int(),
+  "url": zod.string()
+})),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin']),
+  "phone": zod.string().nullable().describe('Only set when the owner chose to show their number')
+}),
+  "viewCount": zod.number().int(),
+  "isMine": zod.boolean()
+}))
+
+
+/**
+ * @summary Edit a listing or change its status
+ */
+export const UpdateListingParams = zod.object({
+  "listingId": zod.coerce.string().uuid()
+})
+
+export const updateListingBodyTitleMin = 5;
+export const updateListingBodyTitleMax = 160;
+
+export const updateListingBodyDescriptionMin = 20;
+export const updateListingBodyDescriptionMax = 3000;
+
+export const updateListingBodyRentAmountExclusiveMin = 0;
+export const updateListingBodyRentAmountMax = 100000000;
+
+export const updateListingBodyBillsIncludedMax = 5;
+
+export const updateListingBodyDepositMin = 0;
+export const updateListingBodyDepositMax = 100000000;
+
+export const updateListingBodyBedroomsMin = 0;
+export const updateListingBodyBedroomsMax = 20;
+
+export const updateListingBodyBathroomsMin = 0;
+export const updateListingBodyBathroomsMax = 10;
+
+export const updateListingBodyFloorMin = -3;
+export const updateListingBodyFloorMax = 60;
+
+export const updateListingBodyMaxOccupantsMax = 20;
+
+
+export const updateListingBodyAddressTextMin = 3;
+export const updateListingBodyAddressTextMax = 300;
+
+export const updateListingBodyLatMin = 34.5;
+export const updateListingBodyLatMax = 36.6;
+
+export const updateListingBodyLngMin = 44.5;
+export const updateListingBodyLngMax = 46.4;
+
+export const updateListingBodyAmenitiesMax = 9;
+
+export const updateListingBodyPhotosItemMax = 2048;
+
+export const updateListingBodyPhotosMax = 10;
+
+
+
+export const UpdateListingBody = zod.object({
+  "type": zod.enum(['apartment', 'private_room', 'shared_room']).optional(),
+  "title": zod.string().min(updateListingBodyTitleMin).max(updateListingBodyTitleMax).optional(),
+  "description": zod.string().min(updateListingBodyDescriptionMin).max(updateListingBodyDescriptionMax).optional(),
+  "rentAmount": zod.number().int().gt(updateListingBodyRentAmountExclusiveMin).max(updateListingBodyRentAmountMax).optional(),
+  "currency": zod.enum(['IQD', 'USD']).optional(),
+  "billsIncluded": zod.array(zod.enum(['water', 'electricity', 'generator', 'internet', 'gas'])).max(updateListingBodyBillsIncludedMax).optional(),
+  "deposit": zod.number().int().min(updateListingBodyDepositMin).max(updateListingBodyDepositMax).nullish(),
+  "bedrooms": zod.number().int().min(updateListingBodyBedroomsMin).max(updateListingBodyBedroomsMax).optional(),
+  "bathrooms": zod.number().int().min(updateListingBodyBathroomsMin).max(updateListingBodyBathroomsMax).optional(),
+  "floor": zod.number().int().min(updateListingBodyFloorMin).max(updateListingBodyFloorMax).nullish(),
+  "furnished": zod.enum(['yes', 'no', 'partial']).optional(),
+  "maxOccupants": zod.number().int().min(1).max(updateListingBodyMaxOccupantsMax).optional(),
+  "genderPreference": zod.enum(['male', 'female', 'any']).optional(),
+  "neighborhoodId": zod.number().int().min(1).optional(),
+  "addressText": zod.string().min(updateListingBodyAddressTextMin).max(updateListingBodyAddressTextMax).optional(),
+  "lat": zod.number().min(updateListingBodyLatMin).max(updateListingBodyLatMax).nullish(),
+  "lng": zod.number().min(updateListingBodyLngMin).max(updateListingBodyLngMax).nullish(),
+  "showExactLocation": zod.boolean().optional(),
+  "amenities": zod.array(zod.enum(['AC', 'heating', 'washing_machine', 'kitchen', 'balcony', 'parking', 'elevator', 'security', 'internet'])).max(updateListingBodyAmenitiesMax).optional(),
+  "availableFrom": zod.coerce.date().optional(),
+  "photos": zod.array(zod.string().max(updateListingBodyPhotosItemMax)).max(updateListingBodyPhotosMax).optional(),
+  "status": zod.enum(['active', 'rented', 'hidden']).optional()
+}).describe('Send only the fields to change. Sending photos replaces all photos.')
+
+export const UpdateListingResponse = zod.object({
+  "id": zod.string().uuid(),
+  "type": zod.enum(['apartment', 'private_room', 'shared_room']),
+  "title": zod.string(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "bedrooms": zod.number().int(),
+  "bathrooms": zod.number().int(),
+  "furnished": zod.enum(['yes', 'no', 'partial']),
+  "maxOccupants": zod.number().int(),
+  "genderPreference": zod.enum(['male', 'female', 'any']),
+  "neighborhood": zod.object({
+  "id": zod.number().int(),
+  "nameEn": zod.string(),
+  "nameCkb": zod.string(),
+  "nameAr": zod.string()
+}),
+  "coverPhotoUrl": zod.string().nullable(),
+  "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "availableFrom": zod.coerce.date(),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
+  "lastConfirmedAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "description": zod.string(),
+  "billsIncluded": zod.array(zod.string()),
+  "deposit": zod.number().int().nullable(),
+  "floor": zod.number().int().nullable(),
+  "amenities": zod.array(zod.string()),
+  "addressText": zod.string(),
+  "showExactLocation": zod.boolean(),
+  "location": zod.object({
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
+}),
+  "photos": zod.array(zod.object({
+  "id": zod.number().int(),
+  "url": zod.string()
+})),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin']),
+  "phone": zod.string().nullable().describe('Only set when the owner chose to show their number')
+}),
+  "viewCount": zod.number().int(),
+  "isMine": zod.boolean()
+}))
+
+
+/**
+ * @summary Remove a listing
+ */
+export const DeleteListingParams = zod.object({
+  "listingId": zod.coerce.string().uuid()
+})
+
+export const DeleteListingResponse = zod.void()
+
+
+/**
+ * @summary Confirm the listing is still available
+ */
+export const ConfirmListingParams = zod.object({
+  "listingId": zod.coerce.string().uuid()
+})
+
+export const ConfirmListingResponse = zod.object({
+  "id": zod.string().uuid(),
+  "type": zod.enum(['apartment', 'private_room', 'shared_room']),
+  "title": zod.string(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "bedrooms": zod.number().int(),
+  "bathrooms": zod.number().int(),
+  "furnished": zod.enum(['yes', 'no', 'partial']),
+  "maxOccupants": zod.number().int(),
+  "genderPreference": zod.enum(['male', 'female', 'any']),
+  "neighborhood": zod.object({
+  "id": zod.number().int(),
+  "nameEn": zod.string(),
+  "nameCkb": zod.string(),
+  "nameAr": zod.string()
+}),
+  "coverPhotoUrl": zod.string().nullable(),
+  "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "availableFrom": zod.coerce.date(),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
+  "lastConfirmedAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "description": zod.string(),
+  "billsIncluded": zod.array(zod.string()),
+  "deposit": zod.number().int().nullable(),
+  "floor": zod.number().int().nullable(),
+  "amenities": zod.array(zod.string()),
+  "addressText": zod.string(),
+  "showExactLocation": zod.boolean(),
+  "location": zod.object({
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
+}),
+  "photos": zod.array(zod.object({
+  "id": zod.number().int(),
+  "url": zod.string()
+})),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin']),
+  "phone": zod.string().nullable().describe('Only set when the owner chose to show their number')
+}),
+  "viewCount": zod.number().int(),
+  "isMine": zod.boolean()
+}))
+
+

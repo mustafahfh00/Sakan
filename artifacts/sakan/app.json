@@ -21,7 +21,17 @@
     "web": {
       "favicon": "./assets/images/icon_2.png"
     },
-    "plugins": ["expo-router"],
+    "plugins": [
+      "expo-router",
+      [
+        "expo-image-picker",
+        { "photosPermission": "Sakan uses your photos so you can add pictures to your listings." }
+      ],
+      [
+        "expo-location",
+        { "locationWhenInUsePermission": "Sakan uses your location to pin a listing on the map." }
+      ]
+    ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
