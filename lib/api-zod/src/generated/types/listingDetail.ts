@@ -5,7 +5,6 @@
  * Sakan student housing API
  * OpenAPI spec version: 0.1.0
  */
-import type { ListingLocation } from './listingLocation';
 import type { ListingOwner } from './listingOwner';
 import type { ListingPhoto } from './listingPhoto';
 import type { ListingSummary } from './listingSummary';
@@ -20,7 +19,6 @@ export type ListingDetail = ListingSummary & ({
   amenities: string[];
   addressText: string;
   showExactLocation: boolean;
-  location: ListingLocation;
   photos: ListingPhoto[];
   owner: ListingOwner;
   viewCount: number;

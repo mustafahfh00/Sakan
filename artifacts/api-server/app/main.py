@@ -10,7 +10,7 @@ from .config import get_settings
 from .database import create_engine, create_session_factory
 from .errors import register_error_handlers
 from .rate_limit import FixedWindowRateLimiter
-from .routers import auth, health, listings, photos, places, profile
+from .routers import assistant, auth, health, listings, messaging, moderation, photos, places, profile, roommates
 
 logger = logging.getLogger("sakan")
 http_logger = logging.getLogger("sakan.http")
@@ -71,7 +71,7 @@ def create_app() -> FastAPI:
         return response
 
     register_error_handlers(app)
-    for module in (health, auth, profile, places, listings, photos):
+    for module in (health, auth, profile, places, listings, photos, roommates, messaging, moderation, assistant):
         app.include_router(module.router, prefix="/api")
     return app
 

@@ -67,7 +67,7 @@ export function ChipSelect<T extends string | number>({
 }
 
 /** Any number of choices. */
-export function ChipMultiSelect<T extends string>({
+export function ChipMultiSelect<T extends string | number>({
   options,
   values,
   onChange,
@@ -84,7 +84,7 @@ export function ChipMultiSelect<T extends string>({
         const selected = values.includes(option.value);
         return (
           <Chip
-            key={option.value}
+            key={String(option.value)}
             testID={testID ? `${testID}-${option.value}` : undefined}
             label={option.label}
             selected={selected}

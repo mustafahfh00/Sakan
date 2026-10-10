@@ -3,14 +3,22 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Response
-from sqlalchemy import delete, func, insert, update
+from sqlalchemy import delete, func, insert, select, update
 
 from .. import listings
 from ..dependencies import CurrentUserId, SessionDep
 from ..errors import error_responses
-from ..models import Listing, ListingPhoto
+from ..models import Listing, ListingPhoto, RoommateProfile, User
 from ..profiles import active_user
-from ..schemas import ListingDetail, ListingInput, ListingPage, ListingSearchParams, ListingSummary, ListingUpdate
+from ..schemas import (
+    ListingDetail,
+    ListingInput,
+    ListingPage,
+    ListingSearchParams,
+    ListingSummary,
+    ListingUpdate,
+    RecommendedListing,
+)
 
 logger = logging.getLogger("sakan")
 router = APIRouter(tags=["listings"])
@@ -61,6 +69,20 @@ async def create_listing(body: ListingInput, user_id: CurrentUserId, session: Se
 async def get_my_listings(user_id: CurrentUserId, session: SessionDep) -> list[ListingSummary]:
     viewer = await active_user(session, user_id)
     return await listings.my_listings(session, viewer.id)
+
+
+@router.get(
+    "/listings/recommended",
+    operation_id="getRecommendedListings",
+    summary="Listings picked for you (budget, preferred areas, distance to your university)",
+    responses=error_responses(401, 403),
+)
+async def get_recommended_listings(user_id: CurrentUserId, session: SessionDep) -> list[RecommendedListing]:
+    # Declared before /listings/{listingId} so "recommended" isn't read as an id.
+    viewer = await active_user(session, user_id)
+    gender = await session.scalar(select(User.gender).where(User.id == viewer.id))
+    profile = await session.get(RoommateProfile, viewer.id)
+    return await listings.recommended(session, viewer, profile, gender)
 
 
 @router.get(

@@ -95,6 +95,50 @@ def test_listing_responses_validate_against_spec(client, make_user, neighborhood
         assert_matches("Neighborhood", neighborhood)
 
 
+def test_social_and_admin_responses_validate_against_spec(client, make_user, make_admin, post_listing, neighborhoods):
+    from .conftest import user_id
+
+    profile = {
+        "situation": "need_place", "budgetMin": 200000, "budgetMax": 350000, "moveInDate": "2026-11-01",
+        "sleepSchedule": "early", "cleanliness": 4, "smoking": "no", "guests": "sometimes", "studyNoise": "quiet",
+        "cooking": "sometimes", "pets": "no", "bio": "Quiet engineering student.",
+        "preferredNeighborhoodIds": [neighborhoods["Goizha"]],
+    }
+    a, b, owner, admin = make_user(university="AUIS"), make_user(university="AUIS"), make_user("owner"), make_admin()
+    assert_matches("RoommateProfile", client.put("/api/me/roommate-profile", headers=a, json=profile).json())
+    client.put("/api/me/roommate-profile", headers=b, json={**profile, "situation": "have_place"})
+    assert_matches("RoommatePage", client.get("/api/roommates", headers=a).json())
+    assert_matches("RoommateMatch", client.get(f"/api/roommates/{user_id(client, b)}", headers=a).json())
+
+    listing = post_listing(owner)
+    for item in client.get("/api/listings/recommended", headers=a).json():
+        assert_matches("RecommendedListing", item)
+
+    conversation = client.post("/api/conversations", headers=a, json={"userId": user_id(client, owner), "listingId": listing["id"]}).json()
+    assert_matches("Conversation", conversation)
+    message = client.post(f"/api/conversations/{conversation['id']}/messages", headers=owner,
+                          json={"body": "Yes, still free", "sharedListingId": listing["id"]}).json()
+    assert_matches("Message", message)
+    assert_matches("MessagePage", client.get(f"/api/conversations/{conversation['id']}/messages", headers=a).json())
+    for item in client.get("/api/conversations", headers=a).json():
+        assert_matches("Conversation", item)
+    assert_matches("UnreadCount", client.get("/api/me/unread-count", headers=a).json())
+    client.post("/api/blocks", headers=a, json={"userId": user_id(client, b)})
+    for item in client.get("/api/blocks", headers=a).json():
+        assert_matches("BlockedUser", item)
+
+    report = client.post("/api/reports", headers=a, json={"targetType": "message", "targetId": message["id"], "reason": "other"}).json()
+    assert_matches("Report", report)
+    for item in client.get("/api/admin/reports", headers=admin).json():
+        assert_matches("AdminReport", item)
+    assert_matches("Report", client.post(f"/api/admin/reports/{report['id']}/resolve", headers=admin, json={"action": "dismiss"}).json())
+    client.post("/api/feedback", headers=a, json={"rating": 5, "text": "Love it"})
+    for item in client.get("/api/admin/feedback", headers=admin).json():
+        assert_matches("Feedback", item)
+    assert_matches("AdminStats", client.get("/api/admin/stats", headers=admin).json())
+    assert_matches("AssistantReply", client.post("/api/assistant/search", headers=a, json={"message": "room under 400k near AUIS"}).json())
+
+
 def test_errors_validate_against_spec(client):
     responses = [
         client.get("/api/me"),

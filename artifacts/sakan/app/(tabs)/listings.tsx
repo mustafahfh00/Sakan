@@ -15,12 +15,16 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  getGetUniversitiesQueryKey,
   getSearchListingsQueryKey,
   searchListings,
+  useGetUniversities,
   type ListingSummary,
   type SearchListingsParams,
 } from '@workspace/api-client-react';
+import { LeafletMap, type MapMarker } from '@/components/LeafletMap';
 import { ListingCard } from '@/components/ListingCard';
+import { formatRent } from '@/utils/listings';
 import {
   DEFAULT_FILTERS,
   ListingFiltersSheet,
@@ -74,6 +78,20 @@ export default function ListingsTab() {
   const items = useMemo(() => search.data?.pages.flatMap((page) => page.items) ?? [], [search.data]);
   const total = search.data?.pages[0]?.total ?? 0;
   const openListing = useCallback((id: string) => router.push(`/listings/${id}`), []);
+  const [mapMode, setMapMode] = useState(false);
+  const universities = useGetUniversities({ query: { queryKey: getGetUniversitiesQueryKey(), staleTime: 60 * 60_000 } });
+  const university = universities.data?.find((u) => u.id === user?.universityId);
+  const markers = useMemo<MapMarker[]>(
+    () => [
+      ...items.map((item) => ({
+        id: item.id, lat: item.location.lat, lng: item.location.lng, approximate: item.location.approximate,
+        title: `${item.title} · ${formatRent(item.rentAmount, item.currency)}`,
+      })),
+      ...(university ? [{ id: 'university', lat: university.lat, lng: university.lng, title: t('listings.yourUniversity'), kind: 'university' as const }] : []),
+    ],
+    [items, university, t],
+  );
+  const onMarkerPress = useCallback((id: string) => id !== 'university' && openListing(id), [openListing]);
 
   const renderItem = useCallback(
     ({ item }: { item: ListingSummary }) => <ListingCard listing={item} onPress={openListing} />,
@@ -124,11 +142,49 @@ export default function ListingsTab() {
         </Pressable>
       </View>
 
-      {search.data ? (
-        <Text style={[styles.count, { color: colors.mutedForeground }]}>{t('listings.results', { count: total })}</Text>
-      ) : null}
+      <View style={styles.countRow}>
+        <Text style={[styles.count, { color: colors.mutedForeground }]}>
+          {search.data ? t('listings.results', { count: total }) : ''}
+        </Text>
+        <Pressable
+          testID="toggle-map"
+          accessibilityRole="button"
+          onPress={() => setMapMode((on) => !on)}
+          style={[styles.viewToggle, { borderColor: colors.border, backgroundColor: colors.card }]}
+        >
+          <Feather name={mapMode ? 'list' : 'map'} size={14} color={colors.primary} />
+          <Text style={[styles.viewToggleText, { color: colors.primary }]}>
+            {mapMode ? t('listings.listView') : t('listings.mapView')}
+          </Text>
+        </Pressable>
+      </View>
     </View>
   );
+
+  if (mapMode) {
+    return (
+      <SafeAreaView className="flex-1 bg-sand" edges={['top', 'left', 'right']}>
+        <View style={[styles.list, styles.mapPage, { paddingBottom: Math.max(insets.bottom, 18) + 70 }]}>
+          {header}
+          <View style={{ flex: 1 }}>
+            <LeafletMap markers={markers} height={420} onMarkerPress={onMarkerPress} />
+          </View>
+          <Text style={[styles.count, { color: colors.mutedForeground }]}>{t('listings.mapHint')}</Text>
+        </View>
+        <ListingFiltersSheet
+          visible={filtersOpen}
+          filters={filters}
+          gender={user?.gender}
+          hasUniversity={user?.universityId != null}
+          onClose={() => setFiltersOpen(false)}
+          onApply={(next) => {
+            setFilters(next);
+            setFiltersOpen(false);
+          }}
+        />
+      </SafeAreaView>
+    );
+  }
 
   const empty = search.isLoading ? (
     <ActivityIndicator style={styles.loading} color={colors.primary} />
@@ -233,6 +289,10 @@ const styles = StyleSheet.create({
   badge: { position: 'absolute', top: -5, right: -5, minWidth: 19, height: 19, borderRadius: 10, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 },
   badgeText: { fontFamily: 'Inter_700Bold', fontSize: 10 },
   count: { fontFamily: 'Inter_500Medium', fontSize: 12, marginTop: 6 },
+  countRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  viewToggle: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: 13, paddingHorizontal: 10, paddingVertical: 6, marginTop: 6 },
+  viewToggleText: { fontFamily: 'Inter_600SemiBold', fontSize: 12 },
+  mapPage: { flex: 1, gap: 10 },
   separator: { height: 14 },
   loading: { marginTop: 40 },
   footerSpinner: { marginVertical: 18 },

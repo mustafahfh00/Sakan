@@ -67,6 +67,9 @@ export default defineConfig({
           // zod dependency, so orval >= 8.23 falls back to Zod 4 syntax while
           // the catalog installs zod 3. Pin to match the catalog.
           version: 3,
+          // Path-parameter schemas aren't used by the app, and for endpoints with both path
+          // and query parameters their names clash with the query-parameter types.
+          generate: { param: false, query: true, header: true, body: true, response: true },
           coerce: {
             query: ['boolean', 'number', 'string'],
             param: ['boolean', 'number', 'string'],

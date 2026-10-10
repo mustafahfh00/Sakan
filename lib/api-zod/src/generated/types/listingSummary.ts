@@ -8,6 +8,7 @@
 import type { Currency } from './currency';
 import type { Furnished } from './furnished';
 import type { GenderPreference } from './genderPreference';
+import type { ListingLocation } from './listingLocation';
 import type { ListingStatus } from './listingStatus';
 import type { ListingType } from './listingType';
 import type { NeighborhoodRef } from './neighborhoodRef';
@@ -31,6 +32,7 @@ export interface ListingSummary {
      * @nullable
      */
   distanceKm: number | null;
+  location: ListingLocation;
   availableFrom: Date;
   status: ListingStatus;
   lastConfirmedAt: Date;

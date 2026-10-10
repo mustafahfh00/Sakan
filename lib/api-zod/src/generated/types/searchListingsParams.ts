@@ -31,6 +31,11 @@ currency?: Currency;
  * @maximum 20
  */
 minBedrooms?: number;
+/**
+ * @minimum 1
+ * @maximum 20
+ */
+minOccupants?: number;
 furnished?: Furnished;
 /**
  * Only listings open to this gender (or to anyone)

@@ -296,24 +296,16 @@ export default function ProfileTab() {
           )}
         </View>
 
-        <Pressable
-          testID="open-my-listings"
-          accessibilityRole="button"
-          onPress={() => router.push('/my-listings')}
-          style={({ pressed }) => [
-            styles.languageRow,
-            { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius + 6, opacity: pressed ? 0.88 : 1 },
-          ]}
-        >
-          <View style={[styles.languageIcon, { backgroundColor: colors.secondary }]}>
-            <Feather name="home" size={18} color={colors.primary} />
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.detailLabel, { color: colors.cardForeground }]}>{t('profile.myListings')}</Text>
-            <Text style={[styles.detailValue, { color: colors.mutedForeground }]}>{t('profile.myListingsHint')}</Text>
-          </View>
-          <Feather name="chevron-right" size={19} color={colors.mutedForeground} />
-        </Pressable>
+        {user.role === 'admin' ? (
+          <NavRow testID="open-admin" icon="shield" title={t('profile.admin')} hint={t('profile.adminHint')} onPress={() => router.push('/admin')} />
+        ) : null}
+        <NavRow testID="open-my-listings" icon="home" title={t('profile.myListings')} hint={t('profile.myListingsHint')} onPress={() => router.push('/my-listings')} />
+        {user.role === 'student' ? (
+          <NavRow testID="open-roommate-profile" icon="users" title={t('profile.roommateProfile')} hint={t('profile.roommateProfileHint')}
+            onPress={() => router.push('/roommates/profile')} />
+        ) : null}
+        <NavRow testID="open-feedback" icon="message-square" title={t('profile.feedback')} hint={t('profile.feedbackHint')} onPress={() => router.push('/feedback')} />
+        <NavRow testID="open-blocked" icon="slash" title={t('profile.blocked')} onPress={() => router.push('/blocked')} />
 
         <View style={[styles.languageRow, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius + 6 }]}>
           <View style={[styles.languageIcon, { backgroundColor: colors.secondary }]}>
@@ -330,6 +322,42 @@ export default function ProfileTab() {
         </Text>
       </ScrollView>
     </SafeAreaView>
+  );
+}
+
+function NavRow({
+  icon,
+  title,
+  hint,
+  onPress,
+  testID,
+}: {
+  icon: React.ComponentProps<typeof Feather>['name'];
+  title: string;
+  hint?: string;
+  onPress: () => void;
+  testID: string;
+}) {
+  const colors = useColors();
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.languageRow,
+        { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius + 6, opacity: pressed ? 0.88 : 1 },
+      ]}
+    >
+      <View style={[styles.languageIcon, { backgroundColor: colors.secondary }]}>
+        <Feather name={icon} size={18} color={colors.primary} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={[styles.detailLabel, { color: colors.cardForeground }]}>{title}</Text>
+        {hint ? <Text style={[styles.detailValue, { color: colors.mutedForeground }]}>{hint}</Text> : null}
+      </View>
+      <Feather name="chevron-right" size={19} color={colors.mutedForeground} />
+    </Pressable>
   );
 }
 

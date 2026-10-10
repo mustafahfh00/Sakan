@@ -277,6 +277,7 @@ class RoommateProfile(Base):
         CheckConstraint(
             "budget_min >= 0 AND budget_max >= budget_min", name="roommate_profiles_budget_check"
         ),
+        Index("roommate_profiles_active_idx", "is_active"),
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -375,6 +376,10 @@ class PasswordReset(Base):
 # ---------------------------------------------------------------- moderation
 class Report(Base):
     __tablename__ = "reports"
+    __table_args__ = (
+        Index("reports_status_created_idx", "status", "created_at"),
+        Index("reports_target_idx", "target_type", "target_id"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     reporter_id: Mapped[uuid.UUID] = user_fk("reporter_id")

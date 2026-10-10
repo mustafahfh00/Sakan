@@ -2,7 +2,7 @@ import { Feather } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
@@ -18,7 +18,9 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   getGetListingQueryKey,
+  getGetUniversitiesQueryKey,
   resolveApiUrl,
+  useGetUniversities,
   useConfirmListing,
   useDeleteListing,
   useGetListing,
@@ -26,7 +28,12 @@ import {
   type ListingDetail,
   type ListingUpdateStatus,
 } from '@workspace/api-client-react';
+import { LeafletMap, type MapMarker } from '@/components/LeafletMap';
+import { PrimaryButton } from '@/components/PrimaryButton';
+import { ReportSheet } from '@/components/ReportSheet';
+import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
+import { useOpenChat } from '@/hooks/useOpenChat';
 import { confirmAction, notify } from '@/utils/dialogs';
 import { getErrorMessage } from '@/utils/errors';
 import { STALE_AFTER_DAYS, daysSince, formatRent, invalidateListingQueries } from '@/utils/listings';
@@ -67,7 +74,19 @@ function ListingView({ listing }: { listing: ListingDetail }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [reporting, setReporting] = useState(false);
   const confirmedDays = daysSince(listing.lastConfirmedAt);
+  const chat = useOpenChat();
+  const { user } = useAuth();
+  const universities = useGetUniversities({ query: { queryKey: getGetUniversitiesQueryKey(), staleTime: 60 * 60_000 } });
+  const university = universities.data?.find((u) => u.id === user?.universityId);
+  const markers = useMemo<MapMarker[]>(
+    () => [
+      { id: 'listing', lat: listing.location.lat, lng: listing.location.lng, title: listing.title, approximate: listing.location.approximate },
+      ...(university ? [{ id: 'university', lat: university.lat, lng: university.lng, title: university.shortName, kind: 'university' as const }] : []),
+    ],
+    [listing.location.lat, listing.location.lng, listing.location.approximate, listing.title, university],
+  );
 
   const openMap = () =>
     void Linking.openURL(
@@ -168,6 +187,7 @@ function ListingView({ listing }: { listing: ListingDetail }) {
         ) : null}
 
         <Section title={t('listings.detail.location')}>
+          <LeafletMap markers={markers} height={220} />
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
             <View style={styles.row}>
               <Feather name="map-pin" size={16} color={colors.primary} />
@@ -219,9 +239,22 @@ function ListingView({ listing }: { listing: ListingDetail }) {
                 </Pressable>
               ) : null}
             </View>
+            <PrimaryButton
+              testID="message-owner"
+              title={t('listings.detail.message')}
+              icon="message-circle"
+              loading={chat.isOpening}
+              onPress={() => void chat.open(listing.owner.id, listing.id)}
+            />
+            {chat.error ? <Text style={[styles.muted, { color: colors.destructive }]}>{getErrorMessage(chat.error, '')}</Text> : null}
+            <Pressable testID="report-listing" accessibilityRole="button" onPress={() => setReporting(true)} style={styles.reportLink}>
+              <Feather name="flag" size={13} color={colors.mutedForeground} />
+              <Text style={[styles.muted, { color: colors.mutedForeground }]}>{t('listings.detail.report')}</Text>
+            </Pressable>
           </Section>
         )}
       </View>
+      <ReportSheet target={reporting ? { type: 'listing', id: listing.id } : null} onClose={() => setReporting(false)} />
     </ScrollView>
   );
 }
@@ -397,5 +430,6 @@ const styles = StyleSheet.create({
   callText: { fontFamily: 'Inter_600SemiBold', fontSize: 13 },
   actionRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 15, minHeight: 50 },
   banner: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, borderWidth: 1, borderRadius: 13, padding: 12 },
+  reportLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
   bannerText: { flex: 1, fontFamily: 'Inter_500Medium', fontSize: 12, lineHeight: 18 },
 });

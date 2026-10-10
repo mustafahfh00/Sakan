@@ -20,6 +20,14 @@ tags:
     description: Apartments and rooms for rent
   - name: photos
     description: Listing photo uploads
+  - name: roommates
+    description: Roommate profiles and compatibility matching
+  - name: messaging
+    description: Conversations, messages and blocking
+  - name: moderation
+    description: Reports, admin moderation and feedback
+  - name: assistant
+    description: AI housing assistant
 paths:
   /healthz:
     get:
@@ -186,6 +194,7 @@ paths:
         - { name: maxRent, in: query, required: false, schema: { type: integer, minimum: 0 } }
         - { name: currency, in: query, required: false, schema: { $ref: "#/components/schemas/Currency" } }
         - { name: minBedrooms, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 20 } }
+        - { name: minOccupants, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 20 } }
         - { name: furnished, in: query, required: false, schema: { $ref: "#/components/schemas/Furnished" } }
         - name: forGender
           in: query
@@ -267,6 +276,21 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ListingSummary"
+  /listings/recommended:
+    get:
+      operationId: getRecommendedListings
+      tags: [listings]
+      summary: Listings picked for you (budget, preferred areas, distance to your university)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Up to 10 listings, best first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RecommendedListing" }
   /listings/{listingId}:
     parameters:
       - { name: listingId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -389,6 +413,405 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorEnvelope"
+  /me/roommate-profile:
+    get:
+      operationId: getMyRoommateProfile
+      tags: [roommates]
+      summary: Your roommate profile and housing preferences
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Your profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoommateProfile" }
+        "404":
+          description: No profile yet
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    put:
+      operationId: saveMyRoommateProfile
+      tags: [roommates]
+      summary: Create or update your roommate profile
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RoommateProfileInput" }
+      responses:
+        "200":
+          description: Saved profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoommateProfile" }
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+    delete:
+      operationId: deleteMyRoommateProfile
+      tags: [roommates]
+      summary: Delete your roommate profile
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Deleted
+  /roommates:
+    get:
+      operationId: searchRoommates
+      tags: [roommates]
+      summary: Compatible roommates, best match first
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: situation, in: query, required: false, schema: { $ref: "#/components/schemas/Situation" } }
+        - { name: neighborhoodId, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - { name: minScore, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 100 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+      responses:
+        "200":
+          description: Matches
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoommatePage" }
+        "400":
+          description: You need a roommate profile first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+  /roommates/{userId}:
+    parameters:
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getRoommate
+      tags: [roommates]
+      summary: One student's roommate profile and how well you match
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Match
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoommateMatch" }
+        "404":
+          description: Not available
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+  /conversations:
+    get:
+      operationId: getConversations
+      tags: [messaging]
+      summary: Your conversations, most recent first
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Conversation" }
+    post:
+      operationId: startConversation
+      tags: [messaging]
+      summary: Open (or reuse) a chat with someone
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StartConversation" }
+      responses:
+        "200":
+          description: The conversation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Conversation" }
+        "403":
+          description: Blocked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+  /conversations/{conversationId}:
+    parameters:
+      - { name: conversationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getConversation
+      tags: [messaging]
+      summary: One conversation
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: The conversation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Conversation" }
+  /conversations/{conversationId}/messages:
+    parameters:
+      - { name: conversationId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getMessages
+      tags: [messaging]
+      summary: Messages, newest first; pass `before` to load older ones
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: before, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 50 } }
+      responses:
+        "200":
+          description: A page of messages
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MessagePage" }
+    post:
+      operationId: sendMessage
+      tags: [messaging]
+      summary: Send a message
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SendMessage" }
+      responses:
+        "201":
+          description: Sent
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Message" }
+        "403":
+          description: Blocked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+  /conversations/{conversationId}/read:
+    parameters:
+      - { name: conversationId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: markConversationRead
+      tags: [messaging]
+      summary: Mark everything in a conversation as read
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Marked as read
+  /me/unread-count:
+    get:
+      operationId: getUnreadCount
+      tags: [messaging]
+      summary: Unread messages across all conversations
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Count
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UnreadCount" }
+  /blocks:
+    get:
+      operationId: getBlockedUsers
+      tags: [messaging]
+      summary: People you have blocked
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Blocked people
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/BlockedUser" }
+    post:
+      operationId: blockUser
+      tags: [messaging]
+      summary: Block someone (they can't message you)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BlockInput" }
+      responses:
+        "204":
+          description: Blocked
+  /blocks/{userId}:
+    parameters:
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: unblockUser
+      tags: [messaging]
+      summary: Unblock someone
+      security:
+        - bearerAuth: []
+      responses:
+        "204":
+          description: Unblocked
+  /reports:
+    post:
+      operationId: createReport
+      tags: [moderation]
+      summary: Report a listing, a person or a message
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReportInput" }
+      responses:
+        "201":
+          description: Reported (or the existing open report)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+        "400":
+          description: Invalid
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+  /feedback:
+    post:
+      operationId: sendFeedback
+      tags: [moderation]
+      summary: Rate the app and tell us what to improve
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FeedbackInput" }
+      responses:
+        "201":
+          description: Thanks
+  /admin/reports:
+    get:
+      operationId: getAdminReports
+      tags: [moderation]
+      summary: Reports to review (admins)
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: status, in: query, required: false, schema: { $ref: "#/components/schemas/ReportStatus" } }
+      responses:
+        "200":
+          description: Reports, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AdminReport" }
+        "403":
+          description: Not an admin
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+  /admin/reports/{reportId}/resolve:
+    parameters:
+      - { name: reportId, in: path, required: true, schema: { type: integer } }
+    post:
+      operationId: resolveReport
+      tags: [moderation]
+      summary: Act on a report (admins)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResolveReport" }
+      responses:
+        "200":
+          description: The handled report
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+        "409":
+          description: Already handled
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+  /admin/users/{userId}/ban:
+    parameters:
+      - { name: userId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: setUserBanned
+      tags: [moderation]
+      summary: Ban or unban a user (admins)
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BanInput" }
+      responses:
+        "204":
+          description: Done
+  /admin/feedback:
+    get:
+      operationId: getAdminFeedback
+      tags: [moderation]
+      summary: Feedback from users (admins)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Feedback, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Feedback" }
+  /admin/stats:
+    get:
+      operationId: getAdminStats
+      tags: [moderation]
+      summary: Platform numbers (admins)
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Counts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminStats" }
+  /assistant/search:
+    post:
+      operationId: askAssistant
+      tags: [assistant]
+      summary: Describe what you need in your own words; get matching listings
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssistantQuery" }
+      responses:
+        "200":
+          description: Reply with the listings found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssistantReply" }
 components:
   securitySchemes:
     bearerAuth:
@@ -672,12 +1095,13 @@ components:
         distanceKm:
           type: [number, "null"]
           description: Distance to the requested (search) or the viewer's (detail) university
+        location: { $ref: "#/components/schemas/ListingLocation" }
         availableFrom: { type: string, format: date }
         status: { $ref: "#/components/schemas/ListingStatus" }
         lastConfirmedAt: { type: string, format: date-time }
         createdAt: { type: string, format: date-time }
       required:
-        [id, type, title, rentAmount, currency, bedrooms, bathrooms, furnished, maxOccupants, genderPreference, neighborhood, coverPhotoUrl, distanceKm, availableFrom, status, lastConfirmedAt, createdAt]
+        [id, type, title, rentAmount, currency, bedrooms, bathrooms, furnished, maxOccupants, genderPreference, neighborhood, coverPhotoUrl, distanceKm, location, availableFrom, status, lastConfirmedAt, createdAt]
     ListingLocation:
       type: object
       properties:
@@ -715,13 +1139,12 @@ components:
             amenities: { type: array, items: { type: string } }
             addressText: { type: string }
             showExactLocation: { type: boolean }
-            location: { $ref: "#/components/schemas/ListingLocation" }
             photos: { type: array, items: { $ref: "#/components/schemas/ListingPhoto" } }
             owner: { $ref: "#/components/schemas/ListingOwner" }
             viewCount: { type: integer }
             isMine: { type: boolean }
           required:
-            [description, billsIncluded, deposit, floor, amenities, addressText, showExactLocation, location, photos, owner, viewCount, isMine]
+            [description, billsIncluded, deposit, floor, amenities, addressText, showExactLocation, photos, owner, viewCount, isMine]
     ListingPage:
       type: object
       properties:
@@ -737,6 +1160,296 @@ components:
           type: string
           description: Relative to the API host, e.g. /api/photos/<id>
       required: [url]
+    RecommendedListing:
+      type: object
+      properties:
+        listing: { $ref: "#/components/schemas/ListingSummary" }
+        reasons:
+          type: array
+          items: { type: string, enum: [budget, area, near_university, fresh, fits_group] }
+      required: [listing, reasons]
+    UserRef:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string }
+        role: { type: string, enum: [student, owner, admin] }
+      required: [id, fullName, role]
+    ListingRef:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        coverPhotoUrl: { type: [string, "null"] }
+        rentAmount: { type: integer }
+        currency: { $ref: "#/components/schemas/Currency" }
+        status: { $ref: "#/components/schemas/ListingStatus" }
+      required: [id, title, coverPhotoUrl, rentAmount, currency, status]
+    Situation: { type: string, enum: [have_place, need_place] }
+    SleepSchedule: { type: string, enum: [early, late, flexible] }
+    Smoking: { type: string, enum: ["no", outside, "yes"] }
+    GuestFrequency: { type: string, enum: [rarely, sometimes, often] }
+    StudyNoise: { type: string, enum: [quiet, dont_mind] }
+    CookingFrequency: { type: string, enum: [often, sometimes, rarely] }
+    Pets: { type: string, enum: ["no", ok] }
+    MatchReason:
+      type: string
+      enum: [budget, area, situation, moveIn, sleep, cleanliness, smoking, guests, studyNoise, cooking, pets, interests, university]
+    RoommateProfileInput:
+      type: object
+      additionalProperties: false
+      properties:
+        isActive: { type: boolean }
+        situation: { $ref: "#/components/schemas/Situation" }
+        budgetMin: { type: integer, minimum: 0, maximum: 100000000 }
+        budgetMax: { type: integer, minimum: 0, maximum: 100000000 }
+        preferredNeighborhoodIds: { type: array, maxItems: 10, items: { type: integer, minimum: 1 } }
+        moveInDate: { type: string, format: date }
+        roommatesWanted: { type: integer, minimum: 1, maximum: 5 }
+        sleepSchedule: { $ref: "#/components/schemas/SleepSchedule" }
+        cleanliness: { type: integer, minimum: 1, maximum: 5 }
+        smoking: { $ref: "#/components/schemas/Smoking" }
+        guests: { $ref: "#/components/schemas/GuestFrequency" }
+        studyNoise: { $ref: "#/components/schemas/StudyNoise" }
+        cooking: { $ref: "#/components/schemas/CookingFrequency" }
+        pets: { $ref: "#/components/schemas/Pets" }
+        interests: { type: array, maxItems: 10, items: { type: string, minLength: 1, maxLength: 30 } }
+        bio: { type: string, minLength: 10, maxLength: 500 }
+        linkedListingId: { type: [string, "null"], format: uuid }
+      required: [situation, budgetMin, budgetMax, moveInDate, sleepSchedule, cleanliness, smoking, guests, studyNoise, cooking, pets, bio]
+    RoommateProfile:
+      type: object
+      properties:
+        isActive: { type: boolean }
+        situation: { $ref: "#/components/schemas/Situation" }
+        budgetMin: { type: integer }
+        budgetMax: { type: integer }
+        preferredNeighborhoods: { type: array, items: { $ref: "#/components/schemas/NeighborhoodRef" } }
+        moveInDate: { type: string, format: date }
+        roommatesWanted: { type: integer }
+        sleepSchedule: { $ref: "#/components/schemas/SleepSchedule" }
+        cleanliness: { type: integer }
+        smoking: { $ref: "#/components/schemas/Smoking" }
+        guests: { $ref: "#/components/schemas/GuestFrequency" }
+        studyNoise: { $ref: "#/components/schemas/StudyNoise" }
+        cooking: { $ref: "#/components/schemas/CookingFrequency" }
+        pets: { $ref: "#/components/schemas/Pets" }
+        interests: { type: array, items: { type: string } }
+        bio: { type: string }
+        linkedListingId: { type: [string, "null"], format: uuid }
+        updatedAt: { type: string, format: date-time }
+      required:
+        [isActive, situation, budgetMin, budgetMax, preferredNeighborhoods, moveInDate, roommatesWanted, sleepSchedule, cleanliness, smoking, guests, studyNoise, cooking, pets, interests, bio, linkedListingId, updatedAt]
+    RoommatePerson:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        fullName: { type: string }
+        gender: { type: string, enum: [male, female] }
+        universityId: { type: [integer, "null"] }
+        universityName: { type: [string, "null"] }
+        avatarUrl: { type: [string, "null"] }
+      required: [id, fullName, gender, universityId, universityName, avatarUrl]
+    RoommateMatch:
+      type: object
+      properties:
+        user: { $ref: "#/components/schemas/RoommatePerson" }
+        profile: { $ref: "#/components/schemas/RoommateProfile" }
+        score: { type: integer, minimum: 0, maximum: 100 }
+        highlights: { type: array, items: { $ref: "#/components/schemas/MatchReason" } }
+        conflicts: { type: array, items: { $ref: "#/components/schemas/MatchReason" } }
+        sharedInterests: { type: array, items: { type: string } }
+      required: [user, profile, score, highlights, conflicts, sharedInterests]
+    RoommatePage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/RoommateMatch" } }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+      required: [items, total, limit, offset]
+    StartConversation:
+      type: object
+      additionalProperties: false
+      properties:
+        userId: { type: string, format: uuid }
+        listingId: { type: [string, "null"], format: uuid }
+      required: [userId]
+    SendMessage:
+      type: object
+      additionalProperties: false
+      properties:
+        body: { type: string, minLength: 1, maxLength: 2000 }
+        sharedListingId: { type: [string, "null"], format: uuid }
+      required: [body]
+    Message:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        conversationId: { type: string, format: uuid }
+        senderId: { type: string, format: uuid }
+        body: { type: string }
+        sharedListing:
+          oneOf:
+            - $ref: "#/components/schemas/ListingRef"
+            - type: "null"
+        createdAt: { type: string, format: date-time }
+        isMine: { type: boolean }
+      required: [id, conversationId, senderId, body, sharedListing, createdAt, isMine]
+    Conversation:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        otherUser: { $ref: "#/components/schemas/UserRef" }
+        listing:
+          oneOf:
+            - $ref: "#/components/schemas/ListingRef"
+            - type: "null"
+        lastMessage:
+          oneOf:
+            - $ref: "#/components/schemas/Message"
+            - type: "null"
+        unreadCount: { type: integer }
+        lastMessageAt: { type: [string, "null"], format: date-time }
+        blockedByMe: { type: boolean }
+        canMessage: { type: boolean }
+      required: [id, otherUser, listing, lastMessage, unreadCount, lastMessageAt, blockedByMe, canMessage]
+    MessagePage:
+      type: object
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Message" } }
+        hasMore: { type: boolean }
+      required: [items, hasMore]
+    UnreadCount:
+      type: object
+      properties:
+        count: { type: integer }
+      required: [count]
+    BlockInput:
+      type: object
+      additionalProperties: false
+      properties:
+        userId: { type: string, format: uuid }
+      required: [userId]
+    BlockedUser:
+      type: object
+      properties:
+        user: { $ref: "#/components/schemas/UserRef" }
+        createdAt: { type: string, format: date-time }
+      required: [user, createdAt]
+    ReportTargetType: { type: string, enum: [listing, user, message] }
+    ReportReason:
+      type: string
+      enum: [fake_scam, already_rented, wrong_price_info, inappropriate_content, harassment, other]
+    ReportStatus: { type: string, enum: [open, resolved, dismissed] }
+    ReportInput:
+      type: object
+      additionalProperties: false
+      properties:
+        targetType: { $ref: "#/components/schemas/ReportTargetType" }
+        targetId: { type: string, format: uuid }
+        reason: { $ref: "#/components/schemas/ReportReason" }
+        details: { type: [string, "null"], maxLength: 1000 }
+      required: [targetType, targetId, reason]
+    Report:
+      type: object
+      properties:
+        id: { type: integer }
+        targetType: { $ref: "#/components/schemas/ReportTargetType" }
+        targetId: { type: string, format: uuid }
+        reason: { $ref: "#/components/schemas/ReportReason" }
+        details: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/ReportStatus" }
+        createdAt: { type: string, format: date-time }
+      required: [id, targetType, targetId, reason, details, status, createdAt]
+    AdminReport:
+      allOf:
+        - $ref: "#/components/schemas/Report"
+        - type: object
+          properties:
+            reporter: { $ref: "#/components/schemas/UserRef" }
+            targetLabel: { type: string }
+            targetOwnerId: { type: [string, "null"], format: uuid }
+            targetOwnerName: { type: [string, "null"] }
+            targetOwnerBanned: { type: boolean }
+            resolvedAt: { type: [string, "null"], format: date-time }
+          required: [reporter, targetLabel, targetOwnerId, targetOwnerName, targetOwnerBanned, resolvedAt]
+    ResolveReport:
+      type: object
+      additionalProperties: false
+      properties:
+        action: { type: string, enum: [dismiss, remove_listing, delete_message, ban_user] }
+        note: { type: [string, "null"], maxLength: 1000 }
+      required: [action]
+    BanInput:
+      type: object
+      additionalProperties: false
+      properties:
+        banned: { type: boolean }
+        note: { type: [string, "null"], maxLength: 1000 }
+      required: [banned]
+    FeedbackInput:
+      type: object
+      additionalProperties: false
+      properties:
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        text: { type: string, minLength: 3, maxLength: 2000 }
+      required: [rating, text]
+    Feedback:
+      type: object
+      properties:
+        id: { type: integer }
+        rating: { type: integer }
+        text: { type: string }
+        createdAt: { type: string, format: date-time }
+        user: { $ref: "#/components/schemas/UserRef" }
+      required: [id, rating, text, createdAt, user]
+    AdminStats:
+      type: object
+      properties:
+        students: { type: integer }
+        owners: { type: integer }
+        bannedUsers: { type: integer }
+        activeListings: { type: integer }
+        openReports: { type: integer }
+        conversations: { type: integer }
+        messages: { type: integer }
+        feedbackCount: { type: integer }
+        averageRating: { type: [number, "null"] }
+        assistantQueries: { type: integer }
+      required: [students, owners, bannedUsers, activeListings, openReports, conversations, messages, feedbackCount, averageRating, assistantQueries]
+    AssistantQuery:
+      type: object
+      additionalProperties: false
+      properties:
+        message: { type: string, minLength: 2, maxLength: 500 }
+      required: [message]
+    AssistantFilters:
+      type: object
+      properties:
+        type: { oneOf: [{ $ref: "#/components/schemas/ListingType" }, { type: "null" }] }
+        minRent: { type: [integer, "null"] }
+        maxRent: { type: [integer, "null"] }
+        currency: { oneOf: [{ $ref: "#/components/schemas/Currency" }, { type: "null" }] }
+        minBedrooms: { type: [integer, "null"] }
+        minOccupants: { type: [integer, "null"] }
+        furnished: { oneOf: [{ $ref: "#/components/schemas/Furnished" }, { type: "null" }] }
+        forGender: { type: [string, "null"], enum: [male, female, null] }
+        neighborhoodId: { type: [integer, "null"] }
+        universityId: { type: [integer, "null"] }
+        maxDistanceKm: { type: [number, "null"] }
+        sort: { type: string, enum: [newest, price_asc, price_desc, distance, recently_confirmed] }
+      required: [type, minRent, maxRent, currency, minBedrooms, minOccupants, furnished, forGender, neighborhoodId, universityId, maxDistanceKm, sort]
+    AssistantReply:
+      type: object
+      properties:
+        reply: { type: string }
+        filters: { $ref: "#/components/schemas/AssistantFilters" }
+        relaxed: { type: array, items: { type: string }, description: Filters dropped because nothing matched them }
+        listings: { type: array, items: { $ref: "#/components/schemas/ListingSummary" } }
+        total: { type: integer }
+        source: { type: string, enum: [openai, rules] }
+      required: [reply, filters, relaxed, listings, total, source]
     ErrorEnvelope:
       type: object
       properties:

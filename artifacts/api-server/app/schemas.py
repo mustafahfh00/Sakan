@@ -298,6 +298,7 @@ class ListingSummary(BaseModel):
     neighborhood: NeighborhoodRef
     coverPhotoUrl: str | None
     distanceKm: float | None
+    location: ListingLocation
     availableFrom: dt.date
     status: ListingStatus
     lastConfirmedAt: JsDateTime
@@ -312,7 +313,6 @@ class ListingDetail(ListingSummary):
     amenities: list[str]
     addressText: str
     showExactLocation: bool
-    location: ListingLocation
     photos: list[ListingPhoto]
     owner: ListingOwner
     viewCount: int
@@ -342,6 +342,7 @@ class ListingSearchParams(BaseModel):
     maxRent: Annotated[int, Field(ge=0)] | None = None
     currency: Currency | None = None
     minBedrooms: Annotated[int, Field(ge=0, le=20)] | None = None
+    minOccupants: Annotated[int, Field(ge=1, le=20)] | None = None
     furnished: Furnished | None = None
     forGender: Gender | None = None
     neighborhoodId: NeighborhoodId | None = None
@@ -359,6 +360,293 @@ class ListingSearchParams(BaseModel):
         if (self.maxDistanceKm is not None or self.sort == "distance") and self.universityId is None:
             raise ValueError("Choose a university to search by distance.")
         return self
+
+
+class RecommendedListing(BaseModel):
+    listing: ListingSummary
+    reasons: list[Literal["budget", "area", "near_university", "fresh", "fits_group"]]
+
+
+# ---------------------------------------------------------------- shared refs
+LooseUuid = Annotated[uuid.UUID, Field(strict=False)]  # JSON sends UUIDs as strings
+
+
+class UserRef(BaseModel):
+    id: uuid.UUID
+    fullName: str
+    role: Literal["student", "owner", "admin"]
+
+
+class ListingRef(BaseModel):
+    id: uuid.UUID
+    title: str
+    coverPhotoUrl: str | None
+    rentAmount: int
+    currency: Currency
+    status: ListingStatus
+
+
+# ---------------------------------------------------------------- roommates
+Situation = Literal["have_place", "need_place"]
+SleepSchedule = Literal["early", "late", "flexible"]
+Smoking = Literal["no", "outside", "yes"]
+GuestFrequency = Literal["rarely", "sometimes", "often"]
+StudyNoise = Literal["quiet", "dont_mind"]
+CookingFrequency = Literal["often", "sometimes", "rarely"]
+Pets = Literal["no", "ok"]
+MatchReason = Literal[
+    "budget", "area", "situation", "moveIn", "sleep", "cleanliness", "smoking",
+    "guests", "studyNoise", "cooking", "pets", "interests", "university",
+]
+Budget = Annotated[int, Field(ge=0, le=100_000_000)]
+Interest = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+
+
+def _unique_ignore_case(values: list[str]) -> list[str]:
+    seen: dict[str, str] = {}
+    for value in values:
+        seen.setdefault(value.lower(), value)
+    return list(seen.values())
+
+
+class RoommateProfileInput(RequestModel):
+    isActive: bool = True
+    situation: Situation
+    budgetMin: Budget
+    budgetMax: Budget
+    preferredNeighborhoodIds: Annotated[list[NeighborhoodId], Field(max_length=10), AfterValidator(_unique)] = []
+    moveInDate: AvailableFrom
+    roommatesWanted: Annotated[int, Field(ge=1, le=5)] = 1
+    sleepSchedule: SleepSchedule
+    cleanliness: Annotated[int, Field(ge=1, le=5)]
+    smoking: Smoking
+    guests: GuestFrequency
+    studyNoise: StudyNoise
+    cooking: CookingFrequency
+    pets: Pets
+    interests: Annotated[list[Interest], Field(max_length=10), AfterValidator(_unique_ignore_case)] = []
+    bio: Annotated[str, StringConstraints(strip_whitespace=True, min_length=10, max_length=500)]
+    linkedListingId: LooseUuid | None = None
+
+    @model_validator(mode="after")
+    def _budget_order(self) -> "RoommateProfileInput":
+        if self.budgetMax < self.budgetMin:
+            raise ValueError("Maximum budget can't be less than minimum budget.")
+        return self
+
+
+class RoommateProfile(BaseModel):
+    isActive: bool
+    situation: Situation
+    budgetMin: int
+    budgetMax: int
+    preferredNeighborhoods: list[NeighborhoodRef]
+    moveInDate: dt.date
+    roommatesWanted: int
+    sleepSchedule: SleepSchedule
+    cleanliness: int
+    smoking: Smoking
+    guests: GuestFrequency
+    studyNoise: StudyNoise
+    cooking: CookingFrequency
+    pets: Pets
+    interests: list[str]
+    bio: str
+    linkedListingId: uuid.UUID | None
+    updatedAt: JsDateTime
+
+
+class RoommatePerson(BaseModel):
+    id: uuid.UUID
+    fullName: str
+    gender: Gender
+    universityId: int | None
+    universityName: str | None
+    avatarUrl: str | None
+
+
+class RoommateMatch(BaseModel):
+    user: RoommatePerson
+    profile: RoommateProfile
+    score: int  # 0-100
+    highlights: list[MatchReason]
+    conflicts: list[MatchReason]
+    sharedInterests: list[str]
+
+
+class RoommatePage(BaseModel):
+    items: list[RoommateMatch]
+    total: int
+    limit: int
+    offset: int
+
+
+class RoommateSearchParams(BaseModel):
+    situation: Situation | None = None
+    neighborhoodId: NeighborhoodId | None = None
+    minScore: Annotated[int, Field(ge=0, le=100)] | None = None
+    limit: Annotated[int, Field(ge=1, le=50)] = 20
+    offset: Annotated[int, Field(ge=0, le=10_000)] = 0
+
+
+# ---------------------------------------------------------------- messaging
+MessageBody = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
+
+
+class StartConversation(RequestModel):
+    userId: LooseUuid
+    listingId: LooseUuid | None = None
+
+
+class SendMessage(RequestModel):
+    body: MessageBody
+    sharedListingId: LooseUuid | None = None
+
+
+class Message(BaseModel):
+    id: uuid.UUID
+    conversationId: uuid.UUID
+    senderId: uuid.UUID
+    body: str
+    sharedListing: ListingRef | None
+    createdAt: JsDateTime
+    isMine: bool
+
+
+class Conversation(BaseModel):
+    id: uuid.UUID
+    otherUser: UserRef
+    listing: ListingRef | None
+    lastMessage: Message | None
+    unreadCount: int
+    lastMessageAt: JsDateTime | None
+    blockedByMe: bool
+    canMessage: bool
+
+
+class MessagePage(BaseModel):
+    items: list[Message]  # newest first
+    hasMore: bool
+
+
+class MessagePageParams(BaseModel):
+    before: dt.datetime | None = None
+    limit: Annotated[int, Field(ge=1, le=100)] = 50
+
+
+class UnreadCount(BaseModel):
+    count: int
+
+
+class BlockInput(RequestModel):
+    userId: LooseUuid
+
+
+class BlockedUser(BaseModel):
+    user: UserRef
+    createdAt: JsDateTime
+
+
+# ---------------------------------------------------------------- reports, admin, feedback
+ReportTargetType = Literal["listing", "user", "message"]
+ReportReason = Literal["fake_scam", "already_rented", "wrong_price_info", "inappropriate_content", "harassment", "other"]
+ReportStatus = Literal["open", "resolved", "dismissed"]
+OptionalNote = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None
+
+
+class ReportInput(RequestModel):
+    targetType: ReportTargetType
+    targetId: LooseUuid
+    reason: ReportReason
+    details: OptionalNote = None
+
+
+class Report(BaseModel):
+    id: int
+    targetType: ReportTargetType
+    targetId: uuid.UUID
+    reason: ReportReason
+    details: str | None
+    status: ReportStatus
+    createdAt: JsDateTime
+
+
+class AdminReport(Report):
+    reporter: UserRef
+    targetLabel: str
+    targetOwnerId: uuid.UUID | None
+    targetOwnerName: str | None
+    targetOwnerBanned: bool
+    resolvedAt: JsDateTime | None
+
+
+class AdminReportParams(BaseModel):
+    status: ReportStatus = "open"
+
+
+class ResolveReport(RequestModel):
+    action: Literal["dismiss", "remove_listing", "delete_message", "ban_user"]
+    note: OptionalNote = None
+
+
+class BanInput(RequestModel):
+    banned: bool
+    note: OptionalNote = None
+
+
+class FeedbackInput(RequestModel):
+    rating: Annotated[int, Field(ge=1, le=5)]
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=2000)]
+
+
+class Feedback(BaseModel):
+    id: int
+    rating: int
+    text: str
+    createdAt: JsDateTime
+    user: UserRef
+
+
+class AdminStats(BaseModel):
+    students: int
+    owners: int
+    bannedUsers: int
+    activeListings: int
+    openReports: int
+    conversations: int
+    messages: int
+    feedbackCount: int
+    averageRating: float | None
+    assistantQueries: int
+
+
+# ---------------------------------------------------------------- AI assistant
+class AssistantQuery(RequestModel):
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=500)]
+
+
+class AssistantFilters(BaseModel):
+    type: ListingType | None = None
+    minRent: int | None = None
+    maxRent: int | None = None
+    currency: Currency | None = None
+    minBedrooms: int | None = None
+    minOccupants: int | None = None
+    furnished: Furnished | None = None
+    forGender: Gender | None = None
+    neighborhoodId: int | None = None
+    universityId: int | None = None
+    maxDistanceKm: float | None = None
+    sort: SortOrder = "newest"
+
+
+class AssistantReply(BaseModel):
+    reply: str
+    filters: AssistantFilters
+    relaxed: list[str]  # filters dropped because nothing matched them
+    listings: list[ListingSummary]
+    total: int
+    source: Literal["openai", "rules"]
 
 
 class ErrorBody(BaseModel):

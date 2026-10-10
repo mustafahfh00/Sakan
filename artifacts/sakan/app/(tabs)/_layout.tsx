@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/contexts/AuthContext';
+import { getGetUnreadCountQueryKey, useGetUnreadCount } from '@workspace/api-client-react';
 
 function NativeTabLayout() {
   const { t } = useTranslation();
@@ -48,6 +49,8 @@ function ClassicTabLayout() {
   const isDark = colorScheme === 'dark';
   const isIOS = Platform.OS === 'ios';
   const isWeb = Platform.OS === 'web';
+  const unread = useGetUnreadCount({ query: { queryKey: getGetUnreadCountQueryKey(), refetchInterval: 30_000 } });
+  const unreadCount = unread.data?.count ?? 0;
 
   return (
     <Tabs
@@ -115,6 +118,8 @@ function ClassicTabLayout() {
         options={{
           title: t('tabs.chat'),
           tabBarIcon: ({ color }) => <Feather name="message-circle" size={20} color={color} />,
+          tabBarBadge: unreadCount > 0 ? (unreadCount > 99 ? '99+' : unreadCount) : undefined,
+          tabBarBadgeStyle: { backgroundColor: colors.destructive, fontFamily: 'Inter_600SemiBold', fontSize: 10 },
         }}
       />
       <Tabs.Screen name="listings" options={{ href: null }} />

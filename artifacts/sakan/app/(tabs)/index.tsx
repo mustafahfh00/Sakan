@@ -9,6 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { RecommendedListings } from '@/components/RecommendedListings';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
 
@@ -91,6 +92,8 @@ export default function HomeScreen() {
           </View>
         </View>
 
+        <RecommendedListings />
+
         <View style={styles.sectionHeader}>
           <View>
             <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{t('home.explore')}</Text>
@@ -117,6 +120,24 @@ export default function HomeScreen() {
             <View style={styles.linkCopy}>
               <Text style={[styles.linkTitle, { color: colors.cardForeground }]}>{t('home.listingsTitle')}</Text>
               <Text style={[styles.linkSubtitle, { color: colors.mutedForeground }]}>{t('home.listingsDescription')}</Text>
+            </View>
+            <Feather name="chevron-right" size={19} color={colors.mutedForeground} />
+          </Pressable>
+          <Pressable
+            testID="home-open-assistant"
+            accessibilityRole="button"
+            onPress={() => router.push('/(tabs)/assistant')}
+            style={({ pressed }) => [
+              styles.linkCard,
+              { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius + 5, opacity: pressed ? 0.88 : 1 },
+            ]}
+          >
+            <View style={[styles.linkIcon, { backgroundColor: colors.accent + '30' }]}>
+              <Feather name="zap" size={19} color={colors.accentForeground} />
+            </View>
+            <View style={styles.linkCopy}>
+              <Text style={[styles.linkTitle, { color: colors.cardForeground }]}>{t('home.assistantTitle')}</Text>
+              <Text style={[styles.linkSubtitle, { color: colors.mutedForeground }]}>{t('home.assistantDescription')}</Text>
             </View>
             <Feather name="chevron-right" size={19} color={colors.mutedForeground} />
           </Pressable>

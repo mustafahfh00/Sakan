@@ -192,6 +192,8 @@ export const searchListingsQueryMaxRentMin = 0;
 export const searchListingsQueryMinBedroomsMin = 0;
 export const searchListingsQueryMinBedroomsMax = 20;
 
+export const searchListingsQueryMinOccupantsMax = 20;
+
 
 
 export const searchListingsQueryMaxDistanceKmExclusiveMin = 0;
@@ -214,6 +216,7 @@ export const SearchListingsQueryParams = zod.object({
   "maxRent": zod.coerce.number().int().min(searchListingsQueryMaxRentMin).optional(),
   "currency": zod.enum(['IQD', 'USD']).optional(),
   "minBedrooms": zod.coerce.number().int().min(searchListingsQueryMinBedroomsMin).max(searchListingsQueryMinBedroomsMax).optional(),
+  "minOccupants": zod.coerce.number().int().min(1).max(searchListingsQueryMinOccupantsMax).optional(),
   "furnished": zod.enum(['yes', 'no', 'partial']).optional(),
   "forGender": zod.enum(['male', 'female']).optional().describe('Only listings open to this gender (or to anyone)'),
   "neighborhoodId": zod.coerce.number().int().min(1).optional(),
@@ -245,6 +248,11 @@ export const SearchListingsResponse = zod.object({
 }),
   "coverPhotoUrl": zod.string().nullable(),
   "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "location": zod.object({
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
+}),
   "availableFrom": zod.coerce.date(),
   "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
   "lastConfirmedAt": zod.coerce.date(),
@@ -345,6 +353,11 @@ export const CreateListingResponse = zod.object({
 }),
   "coverPhotoUrl": zod.string().nullable(),
   "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "location": zod.object({
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
+}),
   "availableFrom": zod.coerce.date(),
   "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
   "lastConfirmedAt": zod.coerce.date(),
@@ -357,11 +370,6 @@ export const CreateListingResponse = zod.object({
   "amenities": zod.array(zod.string()),
   "addressText": zod.string(),
   "showExactLocation": zod.boolean(),
-  "location": zod.object({
-  "lat": zod.number(),
-  "lng": zod.number(),
-  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
-}),
   "photos": zod.array(zod.object({
   "id": zod.number().int(),
   "url": zod.string()
@@ -399,6 +407,11 @@ export const GetMyListingsResponseItem = zod.object({
 }),
   "coverPhotoUrl": zod.string().nullable(),
   "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "location": zod.object({
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
+}),
   "availableFrom": zod.coerce.date(),
   "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
   "lastConfirmedAt": zod.coerce.date(),
@@ -408,12 +421,46 @@ export const GetMyListingsResponse = zod.array(GetMyListingsResponseItem)
 
 
 /**
+ * @summary Listings picked for you (budget, preferred areas, distance to your university)
+ */
+export const GetRecommendedListingsResponseItem = zod.object({
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "type": zod.enum(['apartment', 'private_room', 'shared_room']),
+  "title": zod.string(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "bedrooms": zod.number().int(),
+  "bathrooms": zod.number().int(),
+  "furnished": zod.enum(['yes', 'no', 'partial']),
+  "maxOccupants": zod.number().int(),
+  "genderPreference": zod.enum(['male', 'female', 'any']),
+  "neighborhood": zod.object({
+  "id": zod.number().int(),
+  "nameEn": zod.string(),
+  "nameCkb": zod.string(),
+  "nameAr": zod.string()
+}),
+  "coverPhotoUrl": zod.string().nullable(),
+  "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "location": zod.object({
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
+}),
+  "availableFrom": zod.coerce.date(),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
+  "lastConfirmedAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date()
+}),
+  "reasons": zod.array(zod.enum(['budget', 'area', 'near_university', 'fresh', 'fits_group']))
+})
+export const GetRecommendedListingsResponse = zod.array(GetRecommendedListingsResponseItem)
+
+
+/**
  * @summary Get one listing
  */
-export const GetListingParams = zod.object({
-  "listingId": zod.coerce.string().uuid()
-})
-
 export const GetListingResponse = zod.object({
   "id": zod.string().uuid(),
   "type": zod.enum(['apartment', 'private_room', 'shared_room']),
@@ -433,6 +480,11 @@ export const GetListingResponse = zod.object({
 }),
   "coverPhotoUrl": zod.string().nullable(),
   "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "location": zod.object({
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
+}),
   "availableFrom": zod.coerce.date(),
   "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
   "lastConfirmedAt": zod.coerce.date(),
@@ -445,11 +497,6 @@ export const GetListingResponse = zod.object({
   "amenities": zod.array(zod.string()),
   "addressText": zod.string(),
   "showExactLocation": zod.boolean(),
-  "location": zod.object({
-  "lat": zod.number(),
-  "lng": zod.number(),
-  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
-}),
   "photos": zod.array(zod.object({
   "id": zod.number().int(),
   "url": zod.string()
@@ -468,10 +515,6 @@ export const GetListingResponse = zod.object({
 /**
  * @summary Edit a listing or change its status
  */
-export const UpdateListingParams = zod.object({
-  "listingId": zod.coerce.string().uuid()
-})
-
 export const updateListingBodyTitleMin = 5;
 export const updateListingBodyTitleMax = 160;
 
@@ -559,6 +602,11 @@ export const UpdateListingResponse = zod.object({
 }),
   "coverPhotoUrl": zod.string().nullable(),
   "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "location": zod.object({
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
+}),
   "availableFrom": zod.coerce.date(),
   "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
   "lastConfirmedAt": zod.coerce.date(),
@@ -571,11 +619,6 @@ export const UpdateListingResponse = zod.object({
   "amenities": zod.array(zod.string()),
   "addressText": zod.string(),
   "showExactLocation": zod.boolean(),
-  "location": zod.object({
-  "lat": zod.number(),
-  "lng": zod.number(),
-  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
-}),
   "photos": zod.array(zod.object({
   "id": zod.number().int(),
   "url": zod.string()
@@ -594,20 +637,12 @@ export const UpdateListingResponse = zod.object({
 /**
  * @summary Remove a listing
  */
-export const DeleteListingParams = zod.object({
-  "listingId": zod.coerce.string().uuid()
-})
-
 export const DeleteListingResponse = zod.void()
 
 
 /**
  * @summary Confirm the listing is still available
  */
-export const ConfirmListingParams = zod.object({
-  "listingId": zod.coerce.string().uuid()
-})
-
 export const ConfirmListingResponse = zod.object({
   "id": zod.string().uuid(),
   "type": zod.enum(['apartment', 'private_room', 'shared_room']),
@@ -627,6 +662,11 @@ export const ConfirmListingResponse = zod.object({
 }),
   "coverPhotoUrl": zod.string().nullable(),
   "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "location": zod.object({
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
+}),
   "availableFrom": zod.coerce.date(),
   "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
   "lastConfirmedAt": zod.coerce.date(),
@@ -639,11 +679,6 @@ export const ConfirmListingResponse = zod.object({
   "amenities": zod.array(zod.string()),
   "addressText": zod.string(),
   "showExactLocation": zod.boolean(),
-  "location": zod.object({
-  "lat": zod.number(),
-  "lng": zod.number(),
-  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
-}),
   "photos": zod.array(zod.object({
   "id": zod.number().int(),
   "url": zod.string()
@@ -657,5 +692,682 @@ export const ConfirmListingResponse = zod.object({
   "viewCount": zod.number().int(),
   "isMine": zod.boolean()
 }))
+
+
+/**
+ * @summary Your roommate profile and housing preferences
+ */
+export const GetMyRoommateProfileResponse = zod.object({
+  "isActive": zod.boolean(),
+  "situation": zod.enum(['have_place', 'need_place']),
+  "budgetMin": zod.number().int(),
+  "budgetMax": zod.number().int(),
+  "preferredNeighborhoods": zod.array(zod.object({
+  "id": zod.number().int(),
+  "nameEn": zod.string(),
+  "nameCkb": zod.string(),
+  "nameAr": zod.string()
+})),
+  "moveInDate": zod.coerce.date(),
+  "roommatesWanted": zod.number().int(),
+  "sleepSchedule": zod.enum(['early', 'late', 'flexible']),
+  "cleanliness": zod.number().int(),
+  "smoking": zod.enum(['no', 'outside', 'yes']),
+  "guests": zod.enum(['rarely', 'sometimes', 'often']),
+  "studyNoise": zod.enum(['quiet', 'dont_mind']),
+  "cooking": zod.enum(['often', 'sometimes', 'rarely']),
+  "pets": zod.enum(['no', 'ok']),
+  "interests": zod.array(zod.string()),
+  "bio": zod.string(),
+  "linkedListingId": zod.string().uuid().nullable(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Create or update your roommate profile
+ */
+export const saveMyRoommateProfileBodyBudgetMinMin = 0;
+export const saveMyRoommateProfileBodyBudgetMinMax = 100000000;
+
+export const saveMyRoommateProfileBodyBudgetMaxMin = 0;
+export const saveMyRoommateProfileBodyBudgetMaxMax = 100000000;
+
+
+export const saveMyRoommateProfileBodyPreferredNeighborhoodIdsMax = 10;
+
+export const saveMyRoommateProfileBodyRoommatesWantedMax = 5;
+
+export const saveMyRoommateProfileBodyCleanlinessMax = 5;
+
+export const saveMyRoommateProfileBodyInterestsItemMax = 30;
+
+export const saveMyRoommateProfileBodyInterestsMax = 10;
+
+export const saveMyRoommateProfileBodyBioMin = 10;
+export const saveMyRoommateProfileBodyBioMax = 500;
+
+
+
+export const SaveMyRoommateProfileBody = zod.object({
+  "isActive": zod.boolean().optional(),
+  "situation": zod.enum(['have_place', 'need_place']),
+  "budgetMin": zod.number().int().min(saveMyRoommateProfileBodyBudgetMinMin).max(saveMyRoommateProfileBodyBudgetMinMax),
+  "budgetMax": zod.number().int().min(saveMyRoommateProfileBodyBudgetMaxMin).max(saveMyRoommateProfileBodyBudgetMaxMax),
+  "preferredNeighborhoodIds": zod.array(zod.number().int().min(1)).max(saveMyRoommateProfileBodyPreferredNeighborhoodIdsMax).optional(),
+  "moveInDate": zod.coerce.date(),
+  "roommatesWanted": zod.number().int().min(1).max(saveMyRoommateProfileBodyRoommatesWantedMax).optional(),
+  "sleepSchedule": zod.enum(['early', 'late', 'flexible']),
+  "cleanliness": zod.number().int().min(1).max(saveMyRoommateProfileBodyCleanlinessMax),
+  "smoking": zod.enum(['no', 'outside', 'yes']),
+  "guests": zod.enum(['rarely', 'sometimes', 'often']),
+  "studyNoise": zod.enum(['quiet', 'dont_mind']),
+  "cooking": zod.enum(['often', 'sometimes', 'rarely']),
+  "pets": zod.enum(['no', 'ok']),
+  "interests": zod.array(zod.string().min(1).max(saveMyRoommateProfileBodyInterestsItemMax)).max(saveMyRoommateProfileBodyInterestsMax).optional(),
+  "bio": zod.string().min(saveMyRoommateProfileBodyBioMin).max(saveMyRoommateProfileBodyBioMax),
+  "linkedListingId": zod.string().uuid().nullish()
+})
+
+export const SaveMyRoommateProfileResponse = zod.object({
+  "isActive": zod.boolean(),
+  "situation": zod.enum(['have_place', 'need_place']),
+  "budgetMin": zod.number().int(),
+  "budgetMax": zod.number().int(),
+  "preferredNeighborhoods": zod.array(zod.object({
+  "id": zod.number().int(),
+  "nameEn": zod.string(),
+  "nameCkb": zod.string(),
+  "nameAr": zod.string()
+})),
+  "moveInDate": zod.coerce.date(),
+  "roommatesWanted": zod.number().int(),
+  "sleepSchedule": zod.enum(['early', 'late', 'flexible']),
+  "cleanliness": zod.number().int(),
+  "smoking": zod.enum(['no', 'outside', 'yes']),
+  "guests": zod.enum(['rarely', 'sometimes', 'often']),
+  "studyNoise": zod.enum(['quiet', 'dont_mind']),
+  "cooking": zod.enum(['often', 'sometimes', 'rarely']),
+  "pets": zod.enum(['no', 'ok']),
+  "interests": zod.array(zod.string()),
+  "bio": zod.string(),
+  "linkedListingId": zod.string().uuid().nullable(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Delete your roommate profile
+ */
+export const DeleteMyRoommateProfileResponse = zod.void()
+
+
+/**
+ * @summary Compatible roommates, best match first
+ */
+
+export const searchRoommatesQueryMinScoreMin = 0;
+export const searchRoommatesQueryMinScoreMax = 100;
+
+export const searchRoommatesQueryLimitDefault = 20;
+export const searchRoommatesQueryLimitMax = 50;
+
+export const searchRoommatesQueryOffsetDefault = 0;
+export const searchRoommatesQueryOffsetMin = 0;
+export const searchRoommatesQueryOffsetMax = 10000;
+
+
+
+export const SearchRoommatesQueryParams = zod.object({
+  "situation": zod.enum(['have_place', 'need_place']).optional(),
+  "neighborhoodId": zod.coerce.number().int().min(1).optional(),
+  "minScore": zod.coerce.number().int().min(searchRoommatesQueryMinScoreMin).max(searchRoommatesQueryMinScoreMax).optional(),
+  "limit": zod.coerce.number().int().min(1).max(searchRoommatesQueryLimitMax).default(searchRoommatesQueryLimitDefault),
+  "offset": zod.coerce.number().int().min(searchRoommatesQueryOffsetMin).max(searchRoommatesQueryOffsetMax).default(searchRoommatesQueryOffsetDefault)
+})
+
+export const searchRoommatesResponseItemsItemScoreMin = 0;
+export const searchRoommatesResponseItemsItemScoreMax = 100;
+
+
+
+export const SearchRoommatesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "user": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "gender": zod.enum(['male', 'female']),
+  "universityId": zod.number().int().nullable(),
+  "universityName": zod.string().nullable(),
+  "avatarUrl": zod.string().nullable()
+}),
+  "profile": zod.object({
+  "isActive": zod.boolean(),
+  "situation": zod.enum(['have_place', 'need_place']),
+  "budgetMin": zod.number().int(),
+  "budgetMax": zod.number().int(),
+  "preferredNeighborhoods": zod.array(zod.object({
+  "id": zod.number().int(),
+  "nameEn": zod.string(),
+  "nameCkb": zod.string(),
+  "nameAr": zod.string()
+})),
+  "moveInDate": zod.coerce.date(),
+  "roommatesWanted": zod.number().int(),
+  "sleepSchedule": zod.enum(['early', 'late', 'flexible']),
+  "cleanliness": zod.number().int(),
+  "smoking": zod.enum(['no', 'outside', 'yes']),
+  "guests": zod.enum(['rarely', 'sometimes', 'often']),
+  "studyNoise": zod.enum(['quiet', 'dont_mind']),
+  "cooking": zod.enum(['often', 'sometimes', 'rarely']),
+  "pets": zod.enum(['no', 'ok']),
+  "interests": zod.array(zod.string()),
+  "bio": zod.string(),
+  "linkedListingId": zod.string().uuid().nullable(),
+  "updatedAt": zod.coerce.date()
+}),
+  "score": zod.number().int().min(searchRoommatesResponseItemsItemScoreMin).max(searchRoommatesResponseItemsItemScoreMax),
+  "highlights": zod.array(zod.enum(['budget', 'area', 'situation', 'moveIn', 'sleep', 'cleanliness', 'smoking', 'guests', 'studyNoise', 'cooking', 'pets', 'interests', 'university'])),
+  "conflicts": zod.array(zod.enum(['budget', 'area', 'situation', 'moveIn', 'sleep', 'cleanliness', 'smoking', 'guests', 'studyNoise', 'cooking', 'pets', 'interests', 'university'])),
+  "sharedInterests": zod.array(zod.string())
+})),
+  "total": zod.number().int(),
+  "limit": zod.number().int(),
+  "offset": zod.number().int()
+})
+
+
+/**
+ * @summary One student's roommate profile and how well you match
+ */
+export const getRoommateResponseScoreMin = 0;
+export const getRoommateResponseScoreMax = 100;
+
+
+
+export const GetRoommateResponse = zod.object({
+  "user": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "gender": zod.enum(['male', 'female']),
+  "universityId": zod.number().int().nullable(),
+  "universityName": zod.string().nullable(),
+  "avatarUrl": zod.string().nullable()
+}),
+  "profile": zod.object({
+  "isActive": zod.boolean(),
+  "situation": zod.enum(['have_place', 'need_place']),
+  "budgetMin": zod.number().int(),
+  "budgetMax": zod.number().int(),
+  "preferredNeighborhoods": zod.array(zod.object({
+  "id": zod.number().int(),
+  "nameEn": zod.string(),
+  "nameCkb": zod.string(),
+  "nameAr": zod.string()
+})),
+  "moveInDate": zod.coerce.date(),
+  "roommatesWanted": zod.number().int(),
+  "sleepSchedule": zod.enum(['early', 'late', 'flexible']),
+  "cleanliness": zod.number().int(),
+  "smoking": zod.enum(['no', 'outside', 'yes']),
+  "guests": zod.enum(['rarely', 'sometimes', 'often']),
+  "studyNoise": zod.enum(['quiet', 'dont_mind']),
+  "cooking": zod.enum(['often', 'sometimes', 'rarely']),
+  "pets": zod.enum(['no', 'ok']),
+  "interests": zod.array(zod.string()),
+  "bio": zod.string(),
+  "linkedListingId": zod.string().uuid().nullable(),
+  "updatedAt": zod.coerce.date()
+}),
+  "score": zod.number().int().min(getRoommateResponseScoreMin).max(getRoommateResponseScoreMax),
+  "highlights": zod.array(zod.enum(['budget', 'area', 'situation', 'moveIn', 'sleep', 'cleanliness', 'smoking', 'guests', 'studyNoise', 'cooking', 'pets', 'interests', 'university'])),
+  "conflicts": zod.array(zod.enum(['budget', 'area', 'situation', 'moveIn', 'sleep', 'cleanliness', 'smoking', 'guests', 'studyNoise', 'cooking', 'pets', 'interests', 'university'])),
+  "sharedInterests": zod.array(zod.string())
+})
+
+
+/**
+ * @summary Your conversations, most recent first
+ */
+export const GetConversationsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "otherUser": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "listing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "lastMessage": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "conversationId": zod.string().uuid(),
+  "senderId": zod.string().uuid(),
+  "body": zod.string(),
+  "sharedListing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "createdAt": zod.coerce.date(),
+  "isMine": zod.boolean()
+}),zod.null()]),
+  "unreadCount": zod.number().int(),
+  "lastMessageAt": zod.coerce.date().nullable(),
+  "blockedByMe": zod.boolean(),
+  "canMessage": zod.boolean()
+})
+export const GetConversationsResponse = zod.array(GetConversationsResponseItem)
+
+
+/**
+ * @summary Open (or reuse) a chat with someone
+ */
+export const StartConversationBody = zod.object({
+  "userId": zod.string().uuid(),
+  "listingId": zod.string().uuid().nullish()
+})
+
+export const StartConversationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "otherUser": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "listing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "lastMessage": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "conversationId": zod.string().uuid(),
+  "senderId": zod.string().uuid(),
+  "body": zod.string(),
+  "sharedListing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "createdAt": zod.coerce.date(),
+  "isMine": zod.boolean()
+}),zod.null()]),
+  "unreadCount": zod.number().int(),
+  "lastMessageAt": zod.coerce.date().nullable(),
+  "blockedByMe": zod.boolean(),
+  "canMessage": zod.boolean()
+})
+
+
+/**
+ * @summary One conversation
+ */
+export const GetConversationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "otherUser": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "listing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "lastMessage": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "conversationId": zod.string().uuid(),
+  "senderId": zod.string().uuid(),
+  "body": zod.string(),
+  "sharedListing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "createdAt": zod.coerce.date(),
+  "isMine": zod.boolean()
+}),zod.null()]),
+  "unreadCount": zod.number().int(),
+  "lastMessageAt": zod.coerce.date().nullable(),
+  "blockedByMe": zod.boolean(),
+  "canMessage": zod.boolean()
+})
+
+
+/**
+ * @summary Messages, newest first; pass `before` to load older ones
+ */
+export const getMessagesQueryLimitDefault = 50;
+export const getMessagesQueryLimitMax = 100;
+
+
+
+export const GetMessagesQueryParams = zod.object({
+  "before": zod.date().optional(),
+  "limit": zod.coerce.number().int().min(1).max(getMessagesQueryLimitMax).default(getMessagesQueryLimitDefault)
+})
+
+export const GetMessagesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "conversationId": zod.string().uuid(),
+  "senderId": zod.string().uuid(),
+  "body": zod.string(),
+  "sharedListing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "createdAt": zod.coerce.date(),
+  "isMine": zod.boolean()
+})),
+  "hasMore": zod.boolean()
+})
+
+
+/**
+ * @summary Send a message
+ */
+export const sendMessageBodyBodyMax = 2000;
+
+
+
+export const SendMessageBody = zod.object({
+  "body": zod.string().min(1).max(sendMessageBodyBodyMax),
+  "sharedListingId": zod.string().uuid().nullish()
+})
+
+export const SendMessageResponse = zod.object({
+  "id": zod.string().uuid(),
+  "conversationId": zod.string().uuid(),
+  "senderId": zod.string().uuid(),
+  "body": zod.string(),
+  "sharedListing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "createdAt": zod.coerce.date(),
+  "isMine": zod.boolean()
+})
+
+
+/**
+ * @summary Mark everything in a conversation as read
+ */
+export const MarkConversationReadResponse = zod.void()
+
+
+/**
+ * @summary Unread messages across all conversations
+ */
+export const GetUnreadCountResponse = zod.object({
+  "count": zod.number().int()
+})
+
+
+/**
+ * @summary People you have blocked
+ */
+export const GetBlockedUsersResponseItem = zod.object({
+  "user": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "createdAt": zod.coerce.date()
+})
+export const GetBlockedUsersResponse = zod.array(GetBlockedUsersResponseItem)
+
+
+/**
+ * @summary Block someone (they can't message you)
+ */
+export const BlockUserBody = zod.object({
+  "userId": zod.string().uuid()
+})
+
+export const BlockUserResponse = zod.void()
+
+
+/**
+ * @summary Unblock someone
+ */
+export const UnblockUserResponse = zod.void()
+
+
+/**
+ * @summary Report a listing, a person or a message
+ */
+export const createReportBodyDetailsMax = 1000;
+
+
+
+export const CreateReportBody = zod.object({
+  "targetType": zod.enum(['listing', 'user', 'message']),
+  "targetId": zod.string().uuid(),
+  "reason": zod.enum(['fake_scam', 'already_rented', 'wrong_price_info', 'inappropriate_content', 'harassment', 'other']),
+  "details": zod.string().max(createReportBodyDetailsMax).nullish()
+})
+
+export const CreateReportResponse = zod.object({
+  "id": zod.number().int(),
+  "targetType": zod.enum(['listing', 'user', 'message']),
+  "targetId": zod.string().uuid(),
+  "reason": zod.enum(['fake_scam', 'already_rented', 'wrong_price_info', 'inappropriate_content', 'harassment', 'other']),
+  "details": zod.string().nullable(),
+  "status": zod.enum(['open', 'resolved', 'dismissed']),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Rate the app and tell us what to improve
+ */
+export const sendFeedbackBodyRatingMax = 5;
+
+export const sendFeedbackBodyTextMin = 3;
+export const sendFeedbackBodyTextMax = 2000;
+
+
+
+export const SendFeedbackBody = zod.object({
+  "rating": zod.number().int().min(1).max(sendFeedbackBodyRatingMax),
+  "text": zod.string().min(sendFeedbackBodyTextMin).max(sendFeedbackBodyTextMax)
+})
+
+export const SendFeedbackResponse = zod.void()
+
+
+/**
+ * @summary Reports to review (admins)
+ */
+export const GetAdminReportsQueryParams = zod.object({
+  "status": zod.enum(['open', 'resolved', 'dismissed']).optional()
+})
+
+export const GetAdminReportsResponseItem = zod.object({
+  "id": zod.number().int(),
+  "targetType": zod.enum(['listing', 'user', 'message']),
+  "targetId": zod.string().uuid(),
+  "reason": zod.enum(['fake_scam', 'already_rented', 'wrong_price_info', 'inappropriate_content', 'harassment', 'other']),
+  "details": zod.string().nullable(),
+  "status": zod.enum(['open', 'resolved', 'dismissed']),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "reporter": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "targetLabel": zod.string(),
+  "targetOwnerId": zod.string().uuid().nullable(),
+  "targetOwnerName": zod.string().nullable(),
+  "targetOwnerBanned": zod.boolean(),
+  "resolvedAt": zod.coerce.date().nullable()
+}))
+export const GetAdminReportsResponse = zod.array(GetAdminReportsResponseItem)
+
+
+/**
+ * @summary Act on a report (admins)
+ */
+export const resolveReportBodyNoteMax = 1000;
+
+
+
+export const ResolveReportBody = zod.object({
+  "action": zod.enum(['dismiss', 'remove_listing', 'delete_message', 'ban_user']),
+  "note": zod.string().max(resolveReportBodyNoteMax).nullish()
+})
+
+export const ResolveReportResponse = zod.object({
+  "id": zod.number().int(),
+  "targetType": zod.enum(['listing', 'user', 'message']),
+  "targetId": zod.string().uuid(),
+  "reason": zod.enum(['fake_scam', 'already_rented', 'wrong_price_info', 'inappropriate_content', 'harassment', 'other']),
+  "details": zod.string().nullable(),
+  "status": zod.enum(['open', 'resolved', 'dismissed']),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Ban or unban a user (admins)
+ */
+export const setUserBannedBodyNoteMax = 1000;
+
+
+
+export const SetUserBannedBody = zod.object({
+  "banned": zod.boolean(),
+  "note": zod.string().max(setUserBannedBodyNoteMax).nullish()
+})
+
+export const SetUserBannedResponse = zod.void()
+
+
+/**
+ * @summary Feedback from users (admins)
+ */
+export const GetAdminFeedbackResponseItem = zod.object({
+  "id": zod.number().int(),
+  "rating": zod.number().int(),
+  "text": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "user": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+})
+})
+export const GetAdminFeedbackResponse = zod.array(GetAdminFeedbackResponseItem)
+
+
+/**
+ * @summary Platform numbers (admins)
+ */
+export const GetAdminStatsResponse = zod.object({
+  "students": zod.number().int(),
+  "owners": zod.number().int(),
+  "bannedUsers": zod.number().int(),
+  "activeListings": zod.number().int(),
+  "openReports": zod.number().int(),
+  "conversations": zod.number().int(),
+  "messages": zod.number().int(),
+  "feedbackCount": zod.number().int(),
+  "averageRating": zod.number().nullable(),
+  "assistantQueries": zod.number().int()
+})
+
+
+/**
+ * @summary Describe what you need in your own words; get matching listings
+ */
+export const askAssistantBodyMessageMin = 2;
+export const askAssistantBodyMessageMax = 500;
+
+
+
+export const AskAssistantBody = zod.object({
+  "message": zod.string().min(askAssistantBodyMessageMin).max(askAssistantBodyMessageMax)
+})
+
+export const AskAssistantResponse = zod.object({
+  "reply": zod.string(),
+  "filters": zod.object({
+  "type": zod.union([zod.enum(['apartment', 'private_room', 'shared_room']),zod.null()]),
+  "minRent": zod.number().int().nullable(),
+  "maxRent": zod.number().int().nullable(),
+  "currency": zod.union([zod.enum(['IQD', 'USD']),zod.null()]),
+  "minBedrooms": zod.number().int().nullable(),
+  "minOccupants": zod.number().int().nullable(),
+  "furnished": zod.union([zod.enum(['yes', 'no', 'partial']),zod.null()]),
+  "forGender": zod.union([zod.literal('male'),zod.literal('female'),zod.literal(null)]).nullable(),
+  "neighborhoodId": zod.number().int().nullable(),
+  "universityId": zod.number().int().nullable(),
+  "maxDistanceKm": zod.number().nullable(),
+  "sort": zod.enum(['newest', 'price_asc', 'price_desc', 'distance', 'recently_confirmed'])
+}),
+  "relaxed": zod.array(zod.string()).describe('Filters dropped because nothing matched them'),
+  "listings": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "type": zod.enum(['apartment', 'private_room', 'shared_room']),
+  "title": zod.string(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "bedrooms": zod.number().int(),
+  "bathrooms": zod.number().int(),
+  "furnished": zod.enum(['yes', 'no', 'partial']),
+  "maxOccupants": zod.number().int(),
+  "genderPreference": zod.enum(['male', 'female', 'any']),
+  "neighborhood": zod.object({
+  "id": zod.number().int(),
+  "nameEn": zod.string(),
+  "nameCkb": zod.string(),
+  "nameAr": zod.string()
+}),
+  "coverPhotoUrl": zod.string().nullable(),
+  "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "location": zod.object({
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
+}),
+  "availableFrom": zod.coerce.date(),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
+  "lastConfirmedAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date()
+})),
+  "total": zod.number().int(),
+  "source": zod.enum(['openai', 'rules'])
+})
 
 

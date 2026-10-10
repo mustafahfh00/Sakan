@@ -403,6 +403,13 @@ export interface ListingUpdate {
   status?: ListingUpdateStatus;
 }
 
+export interface ListingLocation {
+  lat: number;
+  lng: number;
+  /** True when this is the neighborhood centre, not the exact address */
+  approximate: boolean;
+}
+
 export interface ListingSummary {
   id: string;
   type: ListingType;
@@ -422,17 +429,11 @@ export interface ListingSummary {
      * @nullable
      */
   distanceKm: number | null;
+  location: ListingLocation;
   availableFrom: string;
   status: ListingStatus;
   lastConfirmedAt: string;
   createdAt: string;
-}
-
-export interface ListingLocation {
-  lat: number;
-  lng: number;
-  /** True when this is the neighborhood centre, not the exact address */
-  approximate: boolean;
 }
 
 export type ListingOwnerRole = typeof ListingOwnerRole[keyof typeof ListingOwnerRole];
@@ -470,7 +471,6 @@ export type ListingDetail = ListingSummary & ({
   amenities: string[];
   addressText: string;
   showExactLocation: boolean;
-  location: ListingLocation;
   photos: ListingPhoto[];
   owner: ListingOwner;
   viewCount: number;
@@ -487,6 +487,492 @@ export interface ListingPage {
 export interface PhotoUploadResult {
   /** Relative to the API host, e.g. /api/photos/<id> */
   url: string;
+}
+
+export type RecommendedListingReasonsItem = typeof RecommendedListingReasonsItem[keyof typeof RecommendedListingReasonsItem];
+
+
+export const RecommendedListingReasonsItem = {
+  budget: 'budget',
+  area: 'area',
+  near_university: 'near_university',
+  fresh: 'fresh',
+  fits_group: 'fits_group',
+} as const;
+
+export interface RecommendedListing {
+  listing: ListingSummary;
+  reasons: RecommendedListingReasonsItem[];
+}
+
+export type UserRefRole = typeof UserRefRole[keyof typeof UserRefRole];
+
+
+export const UserRefRole = {
+  student: 'student',
+  owner: 'owner',
+  admin: 'admin',
+} as const;
+
+export interface UserRef {
+  id: string;
+  fullName: string;
+  role: UserRefRole;
+}
+
+export interface ListingRef {
+  id: string;
+  title: string;
+  /** @nullable */
+  coverPhotoUrl: string | null;
+  rentAmount: number;
+  currency: Currency;
+  status: ListingStatus;
+}
+
+export type Situation = typeof Situation[keyof typeof Situation];
+
+
+export const Situation = {
+  have_place: 'have_place',
+  need_place: 'need_place',
+} as const;
+
+export type SleepSchedule = typeof SleepSchedule[keyof typeof SleepSchedule];
+
+
+export const SleepSchedule = {
+  early: 'early',
+  late: 'late',
+  flexible: 'flexible',
+} as const;
+
+export type Smoking = typeof Smoking[keyof typeof Smoking];
+
+
+export const Smoking = {
+  no: 'no',
+  outside: 'outside',
+  yes: 'yes',
+} as const;
+
+export type GuestFrequency = typeof GuestFrequency[keyof typeof GuestFrequency];
+
+
+export const GuestFrequency = {
+  rarely: 'rarely',
+  sometimes: 'sometimes',
+  often: 'often',
+} as const;
+
+export type StudyNoise = typeof StudyNoise[keyof typeof StudyNoise];
+
+
+export const StudyNoise = {
+  quiet: 'quiet',
+  dont_mind: 'dont_mind',
+} as const;
+
+export type CookingFrequency = typeof CookingFrequency[keyof typeof CookingFrequency];
+
+
+export const CookingFrequency = {
+  often: 'often',
+  sometimes: 'sometimes',
+  rarely: 'rarely',
+} as const;
+
+export type Pets = typeof Pets[keyof typeof Pets];
+
+
+export const Pets = {
+  no: 'no',
+  ok: 'ok',
+} as const;
+
+export type MatchReason = typeof MatchReason[keyof typeof MatchReason];
+
+
+export const MatchReason = {
+  budget: 'budget',
+  area: 'area',
+  situation: 'situation',
+  moveIn: 'moveIn',
+  sleep: 'sleep',
+  cleanliness: 'cleanliness',
+  smoking: 'smoking',
+  guests: 'guests',
+  studyNoise: 'studyNoise',
+  cooking: 'cooking',
+  pets: 'pets',
+  interests: 'interests',
+  university: 'university',
+} as const;
+
+export interface RoommateProfileInput {
+  isActive?: boolean;
+  situation: Situation;
+  /**
+     * @minimum 0
+     * @maximum 100000000
+     */
+  budgetMin: number;
+  /**
+     * @minimum 0
+     * @maximum 100000000
+     */
+  budgetMax: number;
+  /**
+     * @maxItems 10
+     * @items.minimum 1
+     */
+  preferredNeighborhoodIds?: number[];
+  moveInDate: string;
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  roommatesWanted?: number;
+  sleepSchedule: SleepSchedule;
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  cleanliness: number;
+  smoking: Smoking;
+  guests: GuestFrequency;
+  studyNoise: StudyNoise;
+  cooking: CookingFrequency;
+  pets: Pets;
+  /**
+     * @maxItems 10
+     * @items.minLength 1
+     * @items.maxLength 30
+     */
+  interests?: string[];
+  /**
+     * @minLength 10
+     * @maxLength 500
+     */
+  bio: string;
+  /** @nullable */
+  linkedListingId?: string | null;
+}
+
+export interface RoommateProfile {
+  isActive: boolean;
+  situation: Situation;
+  budgetMin: number;
+  budgetMax: number;
+  preferredNeighborhoods: NeighborhoodRef[];
+  moveInDate: string;
+  roommatesWanted: number;
+  sleepSchedule: SleepSchedule;
+  cleanliness: number;
+  smoking: Smoking;
+  guests: GuestFrequency;
+  studyNoise: StudyNoise;
+  cooking: CookingFrequency;
+  pets: Pets;
+  interests: string[];
+  bio: string;
+  /** @nullable */
+  linkedListingId: string | null;
+  updatedAt: string;
+}
+
+export type RoommatePersonGender = typeof RoommatePersonGender[keyof typeof RoommatePersonGender];
+
+
+export const RoommatePersonGender = {
+  male: 'male',
+  female: 'female',
+} as const;
+
+export interface RoommatePerson {
+  id: string;
+  fullName: string;
+  gender: RoommatePersonGender;
+  /** @nullable */
+  universityId: number | null;
+  /** @nullable */
+  universityName: string | null;
+  /** @nullable */
+  avatarUrl: string | null;
+}
+
+export interface RoommateMatch {
+  user: RoommatePerson;
+  profile: RoommateProfile;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  score: number;
+  highlights: MatchReason[];
+  conflicts: MatchReason[];
+  sharedInterests: string[];
+}
+
+export interface RoommatePage {
+  items: RoommateMatch[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export interface StartConversation {
+  userId: string;
+  /** @nullable */
+  listingId?: string | null;
+}
+
+export interface SendMessage {
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  body: string;
+  /** @nullable */
+  sharedListingId?: string | null;
+}
+
+export interface Message {
+  id: string;
+  conversationId: string;
+  senderId: string;
+  body: string;
+  sharedListing: ListingRef | null;
+  createdAt: string;
+  isMine: boolean;
+}
+
+export interface Conversation {
+  id: string;
+  otherUser: UserRef;
+  listing: ListingRef | null;
+  lastMessage: Message | null;
+  unreadCount: number;
+  /** @nullable */
+  lastMessageAt: string | null;
+  blockedByMe: boolean;
+  canMessage: boolean;
+}
+
+export interface MessagePage {
+  items: Message[];
+  hasMore: boolean;
+}
+
+export interface UnreadCount {
+  count: number;
+}
+
+export interface BlockInput {
+  userId: string;
+}
+
+export interface BlockedUser {
+  user: UserRef;
+  createdAt: string;
+}
+
+export type ReportTargetType = typeof ReportTargetType[keyof typeof ReportTargetType];
+
+
+export const ReportTargetType = {
+  listing: 'listing',
+  user: 'user',
+  message: 'message',
+} as const;
+
+export type ReportReason = typeof ReportReason[keyof typeof ReportReason];
+
+
+export const ReportReason = {
+  fake_scam: 'fake_scam',
+  already_rented: 'already_rented',
+  wrong_price_info: 'wrong_price_info',
+  inappropriate_content: 'inappropriate_content',
+  harassment: 'harassment',
+  other: 'other',
+} as const;
+
+export type ReportStatus = typeof ReportStatus[keyof typeof ReportStatus];
+
+
+export const ReportStatus = {
+  open: 'open',
+  resolved: 'resolved',
+  dismissed: 'dismissed',
+} as const;
+
+export interface ReportInput {
+  targetType: ReportTargetType;
+  targetId: string;
+  reason: ReportReason;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  details?: string | null;
+}
+
+export interface Report {
+  id: number;
+  targetType: ReportTargetType;
+  targetId: string;
+  reason: ReportReason;
+  /** @nullable */
+  details: string | null;
+  status: ReportStatus;
+  createdAt: string;
+}
+
+export type AdminReport = Report & ({
+  reporter: UserRef;
+  targetLabel: string;
+  /** @nullable */
+  targetOwnerId: string | null;
+  /** @nullable */
+  targetOwnerName: string | null;
+  targetOwnerBanned: boolean;
+  /** @nullable */
+  resolvedAt: string | null;
+});
+
+export type ResolveReportAction = typeof ResolveReportAction[keyof typeof ResolveReportAction];
+
+
+export const ResolveReportAction = {
+  dismiss: 'dismiss',
+  remove_listing: 'remove_listing',
+  delete_message: 'delete_message',
+  ban_user: 'ban_user',
+} as const;
+
+export interface ResolveReport {
+  action: ResolveReportAction;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  note?: string | null;
+}
+
+export interface BanInput {
+  banned: boolean;
+  /**
+     * @maxLength 1000
+     * @nullable
+     */
+  note?: string | null;
+}
+
+export interface FeedbackInput {
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  rating: number;
+  /**
+     * @minLength 3
+     * @maxLength 2000
+     */
+  text: string;
+}
+
+export interface Feedback {
+  id: number;
+  rating: number;
+  text: string;
+  createdAt: string;
+  user: UserRef;
+}
+
+export interface AdminStats {
+  students: number;
+  owners: number;
+  bannedUsers: number;
+  activeListings: number;
+  openReports: number;
+  conversations: number;
+  messages: number;
+  feedbackCount: number;
+  /** @nullable */
+  averageRating: number | null;
+  assistantQueries: number;
+}
+
+export interface AssistantQuery {
+  /**
+     * @minLength 2
+     * @maxLength 500
+     */
+  message: string;
+}
+
+/**
+ * @nullable
+ */
+export type AssistantFiltersForGender = typeof AssistantFiltersForGender[keyof typeof AssistantFiltersForGender] | null;
+
+
+export const AssistantFiltersForGender = {
+  male: 'male',
+  female: 'female',
+} as const;
+
+export type AssistantFiltersSort = typeof AssistantFiltersSort[keyof typeof AssistantFiltersSort];
+
+
+export const AssistantFiltersSort = {
+  newest: 'newest',
+  price_asc: 'price_asc',
+  price_desc: 'price_desc',
+  distance: 'distance',
+  recently_confirmed: 'recently_confirmed',
+} as const;
+
+export interface AssistantFilters {
+  type: ListingType | null;
+  /** @nullable */
+  minRent: number | null;
+  /** @nullable */
+  maxRent: number | null;
+  currency: Currency | null;
+  /** @nullable */
+  minBedrooms: number | null;
+  /** @nullable */
+  minOccupants: number | null;
+  furnished: Furnished | null;
+  /** @nullable */
+  forGender: AssistantFiltersForGender;
+  /** @nullable */
+  neighborhoodId: number | null;
+  /** @nullable */
+  universityId: number | null;
+  /** @nullable */
+  maxDistanceKm: number | null;
+  sort: AssistantFiltersSort;
+}
+
+export type AssistantReplySource = typeof AssistantReplySource[keyof typeof AssistantReplySource];
+
+
+export const AssistantReplySource = {
+  openai: 'openai',
+  rules: 'rules',
+} as const;
+
+export interface AssistantReply {
+  reply: string;
+  filters: AssistantFilters;
+  /** Filters dropped because nothing matched them */
+  relaxed: string[];
+  listings: ListingSummary[];
+  total: number;
+  source: AssistantReplySource;
 }
 
 export type ErrorEnvelopeError = {
@@ -518,6 +1004,11 @@ currency?: Currency;
  * @maximum 20
  */
 minBedrooms?: number;
+/**
+ * @minimum 1
+ * @maximum 20
+ */
+minOccupants?: number;
 furnished?: Furnished;
 /**
  * Only listings open to this gender (or to anyone)
@@ -575,5 +1066,41 @@ export const SearchListingsSort = {
 
 export type UploadPhotoBody = {
   file: Blob | File;
+};
+
+export type SearchRoommatesParams = {
+situation?: Situation;
+/**
+ * @minimum 1
+ */
+neighborhoodId?: number;
+/**
+ * @minimum 0
+ * @maximum 100
+ */
+minScore?: number;
+/**
+ * @minimum 1
+ * @maximum 50
+ */
+limit?: number;
+/**
+ * @minimum 0
+ * @maximum 10000
+ */
+offset?: number;
+};
+
+export type GetMessagesParams = {
+before?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+};
+
+export type GetAdminReportsParams = {
+status?: ReportStatus;
 };
 

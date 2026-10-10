@@ -1,5 +1,6 @@
 """Listing queries shared by the listings routes."""
 
+import datetime as dt
 import uuid
 from typing import Any
 
@@ -8,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
 from .errors import ApiError
-from .models import Listing, ListingPhoto, Neighborhood, University, UploadedPhoto, User
+from .models import Listing, ListingPhoto, Neighborhood, RoommateProfile, University, UploadedPhoto, User
 from .schemas import (
     UPLOADED_PHOTO_RE,
     ListingDetail,
@@ -16,8 +17,10 @@ from .schemas import (
     ListingOwner,
     ListingPage,
     ListingPhoto as ListingPhotoOut,
+    ListingRef,
     ListingSearchParams,
     ListingSummary,
+    RecommendedListing,
 )
 
 EARTH_RADIUS_KM = 6371.0
@@ -93,6 +96,13 @@ def _summary_query(distance: ColumnElement[float] | None) -> Select[Any]:
     )
 
 
+def public_location(listing: Listing, n_lat: float, n_lng: float, privileged: bool = False) -> ListingLocation:
+    """The exact pin only if the owner shares it (or the viewer owns/moderates it); else the neighborhood centre."""
+    if listing.lat is not None and listing.lng is not None and (listing.show_exact_location or privileged):
+        return ListingLocation(lat=listing.lat, lng=listing.lng, approximate=False)
+    return ListingLocation(lat=n_lat, lng=n_lng, approximate=True)
+
+
 def _summary_fields(row: Any) -> dict[str, Any]:
     listing: Listing = row.Listing
     return {
@@ -109,6 +119,7 @@ def _summary_fields(row: Any) -> dict[str, Any]:
         "neighborhood": {"id": row.n_id, "nameEn": row.n_en, "nameCkb": row.n_ckb, "nameAr": row.n_ar},
         "coverPhotoUrl": row.cover,
         "distanceKm": round(row.distance, 1) if row.distance is not None else None,
+        "location": public_location(listing, row.n_lat, row.n_lng),
         "availableFrom": listing.available_from,
         "status": listing.status,
         "lastConfirmedAt": listing.last_confirmed_at,
@@ -157,6 +168,8 @@ async def search(session: AsyncSession, params: ListingSearchParams) -> ListingP
         query = query.where(Listing.rent_amount <= params.maxRent)
     if params.minBedrooms is not None:
         query = query.where(Listing.bedrooms >= params.minBedrooms)
+    if params.minOccupants is not None:
+        query = query.where(Listing.max_occupants >= params.minOccupants)
     if params.furnished:
         query = query.where(Listing.furnished == params.furnished)
     if params.forGender:
@@ -250,12 +263,7 @@ async def detail(session: AsyncSession, listing_id: uuid.UUID, viewer) -> Listin
         )
     ).all()
 
-    exact = listing.lat is not None and listing.lng is not None and (listing.show_exact_location or privileged)
-    location = (
-        ListingLocation(lat=listing.lat, lng=listing.lng, approximate=False)
-        if exact
-        else ListingLocation(lat=row.n_lat, lng=row.n_lng, approximate=True)
-    )
+    location = public_location(listing, row.n_lat, row.n_lng, privileged)
 
     return ListingDetail.model_validate(
         {
@@ -300,6 +308,86 @@ async def check_photos(session: AsyncSession, urls: list[str], owner_id: uuid.UU
 
 def photo_rows(listing_id: uuid.UUID, urls: list[str]) -> list[dict[str, Any]]:
     return [{"listing_id": listing_id, "url": url, "sort_order": index} for index, url in enumerate(urls)]
+
+
+async def listing_refs(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.UUID, ListingRef]:
+    """Small listing cards (for chat messages and conversation headers)."""
+    if not ids:
+        return {}
+    rows = (
+        await session.execute(
+            select(
+                Listing.id, Listing.title, Listing.rent_amount, Listing.currency, Listing.status, _cover_photo.label("cover")
+            ).where(Listing.id.in_(ids))
+        )
+    ).all()
+    return {
+        row.id: ListingRef(
+            id=row.id, title=row.title, coverPhotoUrl=row.cover, rentAmount=row.rent_amount,
+            currency=row.currency, status=row.status,
+        )
+        for row in rows
+    }
+
+
+async def recommended(session: AsyncSession, viewer, profile: RoommateProfile | None, gender: str) -> list[RecommendedListing]:  # type: ignore[no-untyped-def]
+    """Rank active listings for a student: budget, preferred areas, distance to their university, freshness."""
+    distance = None
+    if viewer.university_id is not None:
+        distance = distance_km(*await university_coordinates(session, viewer.university_id))
+
+    query = (
+        _summary_query(distance)
+        .where(
+            Listing.status == "active",
+            User.is_banned.is_(False),
+            Listing.owner_id != viewer.id,
+            Listing.gender_preference.in_([gender, "any"]),
+        )
+        .order_by(distance.asc() if distance is not None else Listing.created_at.desc())
+        .limit(300)
+    )
+    rows = (await session.execute(query)).all()
+
+    group_size = (profile.roommates_wanted + 1) if profile else 1
+    scored: list[tuple[int, float, RecommendedListing]] = []
+    for row in rows:
+        listing: Listing = row.Listing
+        score, reasons = 0, []
+        if profile is not None and listing.currency == "IQD":
+            # For a whole apartment the rent is split between the people sharing it.
+            sharers = max(1, min(listing.max_occupants, group_size)) if listing.type == "apartment" else 1
+            per_person = listing.rent_amount / sharers
+            if profile.budget_min * 0.6 <= per_person <= profile.budget_max:
+                score += 40
+                reasons.append("budget")
+            elif per_person <= profile.budget_max * 1.15:
+                score += 15
+        if profile is not None and listing.neighborhood_id in (profile.preferred_neighborhood_ids or []):
+            score += 25
+            reasons.append("area")
+        if row.distance is not None:
+            if row.distance <= 2:
+                score += 20
+                reasons.append("near_university")
+            elif row.distance <= 5:
+                score += 10
+        if _days_since(listing.last_confirmed_at) <= 14:
+            score += 10
+            reasons.append("fresh")
+        if profile is not None and listing.max_occupants >= group_size > 1:
+            score += 5
+            reasons.append("fits_group")
+        if score > 0:
+            summary = ListingSummary.model_validate(_summary_fields(row))
+            scored.append((score, row.distance if row.distance is not None else 0.0, RecommendedListing(listing=summary, reasons=reasons)))
+
+    scored.sort(key=lambda item: (-item[0], item[1]))
+    return [item[2] for item in scored[:10]]
+
+
+def _days_since(moment: dt.datetime) -> int:
+    return (dt.datetime.now(dt.timezone.utc) - moment).days
 
 
 async def owned_listing(session: AsyncSession, listing_id: uuid.UUID, viewer) -> Listing:  # type: ignore[no-untyped-def]

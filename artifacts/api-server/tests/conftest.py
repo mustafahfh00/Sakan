@@ -71,8 +71,49 @@ def client(db_engine):
 @pytest.fixture(autouse=True)
 def clean_state(db_engine, client):
     with db_engine.begin() as connection:
-        connection.execute(text("TRUNCATE users CASCADE"))
+        connection.execute(text("TRUNCATE users, conversations CASCADE"))
     client.app.state.login_limiter.reset()
+
+
+def user_id(client, headers) -> str:
+    return client.get("/api/me", headers=headers).json()["id"]
+
+
+@pytest.fixture
+def post_listing(client, neighborhoods):
+    """Post a valid listing as `headers`; keyword arguments override fields."""
+
+    def post(headers, **overrides):
+        payload = {
+            "type": "private_room",
+            "title": "Furnished room in Goizha",
+            "description": "Quiet furnished room in a shared flat near shops and transport.",
+            "rentAmount": 300000,
+            "bedrooms": 1,
+            "bathrooms": 1,
+            "furnished": "yes",
+            "maxOccupants": 2,
+            "neighborhoodId": neighborhoods["Goizha"],
+            "addressText": "Goizha",
+            "availableFrom": "2026-11-01",
+            **overrides,
+        }
+        response = client.post("/api/listings", headers=headers, json=payload)
+        assert response.status_code == 201, response.json()
+        return response.json()
+
+    return post
+
+
+@pytest.fixture
+def make_admin(client, make_user, db_engine):
+    def make() -> dict[str, str]:
+        headers = make_user("owner")
+        with db_engine.begin() as connection:
+            connection.execute(text("UPDATE users SET role = 'admin' WHERE id = :id"), {"id": user_id(client, headers)})
+        return headers
+
+    return make
 
 
 @pytest.fixture(scope="session")
