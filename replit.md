@@ -14,6 +14,8 @@ An Android-first student housing and roommate finder for university students in 
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
 - Required env: `DATABASE_URL` — Postgres connection string
 - JWT signing uses `JWT_SECRET`, falling back to Replit's existing `SESSION_SECRET`
+- Optional env: `OPENAI_API_KEY` (+ `OPENAI_MODEL`) for the AI assistant; `EXPO_PUBLIC_API_URL` points the app at a local API
+- Deployment outside Replit (Render / Cloud Run / APK): see `docs/DEPLOYMENT.md`
 
 ## Stack
 
@@ -46,7 +48,9 @@ An Android-first student housing and roommate finder for university students in 
 
 Phase 1 provides email/password student and owner accounts, university selection, an editable profile, and a five-tab mobile navigation shell.
 
-Phase 2 adds listings: any signed-in user can post, edit, hide, mark rented, confirm ("still available") and remove listings with photos; students search with filters (type, rent, bedrooms, furnishing, gender, neighborhood, distance to their university, availability) and sort by price, newest, distance or freshness. Roommate matching, AI, and messaging are deferred.
+Phase 2 adds listings: any signed-in user can post, edit, hide, mark rented, confirm ("still available") and remove listings with photos; students search with filters (type, rent, bedrooms, furnishing, gender, neighborhood, distance to their university, availability) and sort by price, newest, distance or freshness.
+
+Later phases add: roommate profiles with explained compatibility matching (`app/matching.py`, same-gender only), one-to-one messaging with blocking, reports and an admin moderation dashboard, user feedback, "recommended for you" listings, Leaflet/OpenStreetMap maps, and the AI housing assistant (`app/assistant.py`: OpenAI when `OPENAI_API_KEY` is set, a rule-based parser otherwise).
 
 ## User preferences
 
@@ -60,6 +64,8 @@ Phase 2 adds listings: any signed-in user can post, edit, hide, mark rented, con
 - When you change an endpoint, update `openapi.yaml` and `app/schemas.py` together, then run codegen.
 - Orval (codegen) and Expo SDK 57 need Node 20+.
 - Expo Router's typed routes (`.expo/types/router.d.ts`) only update when Expo starts; start the app once after adding a screen, or the typecheck rejects the new path.
+- Chat updates by polling (4 s in an open chat, 10 s inbox, 30 s tab badge), not websockets.
+- Orval's Zod output skips path-parameter schemas (`generate.param: false`) and the `photos` tag, to avoid name clashes and DOM types.
 - Demo location coordinates are approximate seed values and must be checked in Google Maps before map/distance demos.
 
 ## Pointers

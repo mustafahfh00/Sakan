@@ -1,14 +1,29 @@
 # Sakan
 
 An Android-first student housing and roommate finder for university students in Sulaimani, Kurdistan Region of Iraq.
+SE 491 capstone project, American University of Iraq, Sulaimani.
+
+## Features
+
+| Proposal requirement | What's in the app |
+|---|---|
+| 1. Accounts and profiles | Register / sign in as student or owner, editable profile, university, budget, preferred areas and roommate preferences |
+| 2. Listings | Post, edit, hide, mark rented, confirm "still available" and remove apartments and rooms with photos and a map pin |
+| 3. Search and filtering | Price, type, bedrooms, people, furnishing, gender, neighborhood, distance to your university; list or map view |
+| 4. Roommate finder | Lifestyle profile and 0–100 compatibility matching that explains *why* two students match |
+| 5. Messaging | One-to-one chats with owners and roommates, unread badges, shared listing cards, blocking |
+| 6. AI housing assistant | Describe what you need in your own words; uses the OpenAI API when configured, a built-in parser otherwise |
+| Recommendations | "Recommended for you" from budget, areas, distance and freshness |
+| Location | Leaflet/OpenStreetMap maps with distance to universities; exact address only if the owner allows it |
+| Safety | Report listings, people or messages; admin dashboard to dismiss, remove, delete or ban; user feedback |
 
 ## Stack
 
-- **Mobile:** Expo Router, React Native, NativeWind, TanStack Query
+- **Mobile:** Expo Router, React Native, NativeWind, TanStack Query (Android, iOS and web from one codebase)
 - **API:** Python 3.12, FastAPI, Pydantic, JWT auth
 - **Database:** PostgreSQL + SQLAlchemy 2 + Alembic
 - **Contract:** OpenAPI spec → Orval-generated React Query hooks and Zod schemas
-- **Tooling:** pnpm workspaces, TypeScript 5.9
+- **Maps:** Leaflet + OpenStreetMap · **AI:** OpenAI API (optional)
 
 ## Project structure
 
@@ -16,18 +31,19 @@ An Android-first student housing and roommate finder for university students in 
 artifacts/
   sakan/             Expo mobile app
   api-server/        FastAPI backend
-    app/             routes, models, schemas
+    app/             routes, models, schemas, matching, assistant
     migrations/      Alembic migrations
     tests/           pytest suite (incl. OpenAPI contract test)
 lib/
   api-spec/          OpenAPI spec + Orval config
   api-zod/           Zod schemas used by the app's forms
   api-client-react/  Generated React Query client
+docs/                Architecture diagrams, deployment guide
 ```
 
 ## Getting started
 
-Requires Python 3.12, Node.js 24, pnpm, and a PostgreSQL database.
+Requires Python 3.12, Node.js 20+, pnpm, and a PostgreSQL database.
 
 ```bash
 # Database (or use any Postgres you already have)
@@ -43,10 +59,14 @@ pnpm --filter @workspace/api-server run migrate
 SEED_ADMIN_PASSWORD=change-me pnpm --filter @workspace/api-server run seed
 pnpm --filter @workspace/api-server run dev         # http://localhost:8080/api/docs
 
-# Mobile app
+# Mobile app (in a second terminal)
 pnpm install
-pnpm --filter @workspace/sakan run dev
+cd artifacts/sakan
+EXPO_PUBLIC_API_URL=http://localhost:8080 pnpm exec expo start --web     # in the browser
+EXPO_PUBLIC_API_URL=http://<laptop-ip>:8080 pnpm exec expo start         # Expo Go on a phone (same Wi-Fi)
 ```
+
+Optional: `export OPENAI_API_KEY=...` before starting the API to use OpenAI in the assistant.
 
 ## Useful commands
 
@@ -57,8 +77,6 @@ pnpm --filter @workspace/sakan run dev
 | `pnpm --filter @workspace/api-spec run codegen` | Regenerate the app's API client and Zod schemas |
 | `pnpm run typecheck` | Typecheck the TypeScript packages |
 
-## Status
+## Deployment
 
-- **Phase 1 (done):** email/password accounts for students and owners, university selection, editable profiles, five-tab app shell.
-- **Phase 2 (done):** apartment and room listings with photos; search and filters (price, type, bedrooms, furnishing, gender, neighborhood, distance to the student's university); owners can edit, hide, mark rented, confirm availability and remove listings.
-- **Next:** roommate matching, messaging, maps, and the AI housing assistant.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md): Render (`render.yaml`) or Google Cloud Run for the API, EAS Build for the Android APK.

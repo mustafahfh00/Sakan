@@ -1,0 +1,32 @@
+# Render Blueprint: the Sakan API and its PostgreSQL database.
+# Render dashboard -> New -> Blueprint -> pick this repository.
+databases:
+  - name: sakan-db
+    plan: free
+    databaseName: sakan
+    user: sakan
+
+services:
+  - type: web
+    name: sakan-api
+    runtime: docker
+    rootDir: artifacts/api-server
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sakan-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: RUN_MIGRATIONS
+        value: "1"
+      - key: LOG_LEVEL
+        value: info
+      # Optional: enables the OpenAI-powered assistant (otherwise the built-in parser is used).
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false
