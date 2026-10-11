@@ -6,6 +6,10 @@ import {
 
 type Props = KeyboardAwareScrollViewProps & ScrollViewProps;
 
+/**
+ * A scrollable page that moves up when the phone keyboard opens, so the field you're typing in
+ * stays visible. On the web it's a normal scroll view (there is no on-screen keyboard to avoid).
+ */
 export function KeyboardAwareScrollViewCompat({
   children,
   keyboardShouldPersistTaps = 'handled',

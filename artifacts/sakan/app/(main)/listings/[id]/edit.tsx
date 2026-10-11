@@ -8,6 +8,10 @@ import { useColors } from '@/hooks/useColors';
 import { getErrorMessage } from '@/utils/errors';
 import { invalidateListingQueries } from '@/utils/listings';
 
+/**
+ * EDIT LISTING SCREEN (/listings/<id>/edit): loads the listing, shows the same ListingForm as
+ * "new listing" filled with its current values, and saves with PATCH /api/listings/<id>.
+ */
 export default function EditListingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();

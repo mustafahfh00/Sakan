@@ -22,6 +22,10 @@ import { useColors } from '@/hooks/useColors';
 import { confirmAction } from '@/utils/dialogs';
 import { getErrorMessage } from '@/utils/errors';
 
+/**
+ * PROFILE TAB: my details (can be edited), and links to: My listings, Roommate profile,
+ * Blocked users, Feedback, and the Admin panel (only for admins). Also the Sign out button.
+ */
 export default function ProfileTab() {
   const { t } = useTranslation();
   const colors = useColors();
@@ -36,10 +40,12 @@ export default function ProfileTab() {
   } = useAuth();
   const [isEditing, setIsEditing] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  // The edit form, checked with the same rules as the server (lib/api-zod/src/auth.ts).
   const form = useForm<ProfileUpdateInput>({
     resolver: zodResolver(profileUpdateSchema),
   });
 
+  // Fill the form with my current details.
   useEffect(() => {
     if (!user) return;
     form.reset({
@@ -50,6 +56,7 @@ export default function ProfileTab() {
     });
   }, [user, form]);
 
+  // "Ava Rahim" → "AR" (shown in the round avatar).
   const initials = useMemo(
     () =>
       user?.fullName
@@ -60,6 +67,7 @@ export default function ProfileTab() {
     [user?.fullName],
   );
 
+  // SAVE: check the form, send PATCH /api/me, or show the server's error message.
   const save = form.handleSubmit(async (values) => {
     setServerError(null);
     try {
@@ -70,6 +78,7 @@ export default function ProfileTab() {
     }
   });
 
+  // SIGN OUT: ask "Are you sure?", then delete the token and go to the login screen.
   const confirmSignOut = () => {
     confirmAction({
       title: t('common.signOut'),
@@ -325,6 +334,7 @@ export default function ProfileTab() {
   );
 }
 
+// One tappable row with an icon and an arrow (e.g. "My listings  >").
 function NavRow({
   icon,
   title,
@@ -361,6 +371,7 @@ function NavRow({
   );
 }
 
+// One read-only line of my details (icon + label + value).
 function DetailRow({
   icon,
   label,

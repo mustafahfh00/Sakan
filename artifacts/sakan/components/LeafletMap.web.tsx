@@ -12,6 +12,7 @@ type Props = {
 };
 
 /** Browser version: the same Leaflet page in an iframe. */
+/** The map for the WEB version: the same Leaflet page (leafletHtml.ts) inside an <iframe>. */
 export function LeafletMap({ markers, height, onMarkerPress }: Props) {
   const colors = useColors();
   const { primary, accent } = colors;

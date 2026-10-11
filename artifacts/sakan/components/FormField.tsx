@@ -22,6 +22,7 @@ type FormFieldProps = TextInputProps & {
   inputStyle?: StyleProp<TextStyle>;
 };
 
+/** A text input with its label above and a red error message below (used in every form). */
 export function FormField({
   label,
   icon,

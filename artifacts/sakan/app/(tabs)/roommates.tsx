@@ -19,6 +19,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { getErrorMessage } from '@/utils/errors';
 
+/**
+ * ROOMMATES TAB: compatible students, best match first, with their % score.
+ * Only for students. If I have no roommate profile yet (server answers 404), it asks me to
+ * create one first — the score needs my profile to compare with.
+ */
 export default function RoommatesTab() {
   const { t } = useTranslation();
   const colors = useColors();
@@ -27,6 +32,7 @@ export default function RoommatesTab() {
   const isStudent = user?.role === 'student';
   const [situation, setSituation] = useState<Situation | null>(null);
 
+  // 1) Do I have a roommate profile?  2) Only if yes → search for matches (enabled: profile.isSuccess).
   const profile = useGetMyRoommateProfile({
     query: { queryKey: getGetMyRoommateProfileQueryKey(), retry: false, enabled: isStudent },
   });
@@ -135,6 +141,7 @@ export default function RoommatesTab() {
   );
 }
 
+// A small grey message box with an icon (e.g. "Create your roommate profile first").
 function Notice({ icon, text }: { icon: React.ComponentProps<typeof Feather>['name']; text: string }) {
   const colors = useColors();
   return (

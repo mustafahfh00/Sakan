@@ -18,6 +18,7 @@ export type ErrorFallbackProps = {
   resetError: () => void;
 };
 
+/** The "Something went wrong" screen shown by ErrorBoundary, with a button to restart the app. */
 export function ErrorFallback({ error, resetError }: ErrorFallbackProps) {
   const colors = useColors();
   const insets = useSafeAreaInsets();

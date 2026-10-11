@@ -18,6 +18,7 @@ type PrimaryButtonProps = {
   testID?: string;
 };
 
+/** The app's main button (optional icon, shows a spinner while loading, greyed out when disabled). */
 export function PrimaryButton({
   title,
   onPress,

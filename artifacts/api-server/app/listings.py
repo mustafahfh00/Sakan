@@ -1,4 +1,12 @@
-"""Listing queries shared by the listings routes."""
+"""Listing logic: the database queries behind the listing endpoints (routers/listings.py).
+
+Main functions:
+  search()      → the Listings tab search with all filters (also used by the AI assistant)
+  detail()      → one listing's full page
+  recommended() → "Recommended for you" on the Home screen
+  distance_km() → distance from a university to each listing (haversine formula)
+  public_location() → privacy: exact pin or only the neighborhood area
+"""
 
 import datetime as dt
 import uuid
@@ -23,9 +31,10 @@ from .schemas import (
     RecommendedListing,
 )
 
-EARTH_RADIUS_KM = 6371.0
+EARTH_RADIUS_KM = 6371.0  # used by the distance formula
 
-LISTING_NOT_FOUND = ApiError(404, "LISTING_NOT_FOUND", "This listing is no longer available.")
+# The same "not found" error, reused in several places.
+LISTING_NOT_FOUND =ApiError(404, "LISTING_NOT_FOUND", "This listing is no longer available.")
 
 # API field name -> listings table column
 COLUMNS = {
@@ -57,6 +66,9 @@ _lat = cast(func.coalesce(Listing.lat, Neighborhood.lat), Float)
 _lng = cast(func.coalesce(Listing.lng, Neighborhood.lng), Float)
 
 
+# DISTANCE: the haversine formula = the distance between two points on a globe (the Earth is round,
+# so we can't use a straight-line ruler). It is written as SQL, so PostgreSQL calculates it for
+# every listing inside the query — fast, and lets us filter/sort by distance.
 def distance_km(lat: float, lng: float) -> ColumnElement[float]:
     """Great-circle (haversine) distance in km from (lat, lng) to each listing."""
     half_dlat = func.radians(_lat - lat) / 2
@@ -67,6 +79,7 @@ def distance_km(lat: float, lng: float) -> ColumnElement[float]:
     return 2 * EARTH_RADIUS_KM * func.asin(func.least(1.0, func.sqrt(a)))
 
 
+# A small sub-query: the first photo of each listing (shown on the listing card).
 _cover_photo = (
     select(ListingPhoto.url)
     .where(ListingPhoto.listing_id == Listing.id)
@@ -77,6 +90,8 @@ _cover_photo = (
 )
 
 
+# The base SELECT used everywhere: listing + its neighborhood + cover photo + distance,
+# joined with the owner (so we can hide listings of banned owners).
 def _summary_query(distance: ColumnElement[float] | None) -> Select[Any]:
     return (
         select(
@@ -96,6 +111,9 @@ def _summary_query(distance: ColumnElement[float] | None) -> Select[Any]:
     )
 
 
+# PRIVACY: decides which location other people see.
+# Exact pin → only if the owner chose to share it, or the viewer is the owner / an admin.
+# Otherwise → the neighborhood centre, marked "approximate" (the map draws a shaded circle).
 def public_location(listing: Listing, n_lat: float, n_lng: float, privileged: bool = False) -> ListingLocation:
     """The exact pin only if the owner shares it (or the viewer owns/moderates it); else the neighborhood centre."""
     if listing.lat is not None and listing.lng is not None and (listing.show_exact_location or privileged):
@@ -103,6 +121,7 @@ def public_location(listing: Listing, n_lat: float, n_lng: float, privileged: bo
     return ListingLocation(lat=n_lat, lng=n_lng, approximate=True)
 
 
+# Turns one database row into the fields of a listing card (names the app expects, e.g. rentAmount).
 def _summary_fields(row: Any) -> dict[str, Any]:
     listing: Listing = row.Listing
     return {
@@ -127,6 +146,7 @@ def _summary_fields(row: Any) -> dict[str, Any]:
     }
 
 
+# Gets a university's map position (lat, lng). Unknown id → 400 error.
 async def university_coordinates(session: AsyncSession, university_id: int) -> tuple[float, float]:
     row = (
         await session.execute(select(University.lat, University.lng).where(University.id == university_id))
@@ -136,17 +156,23 @@ async def university_coordinates(session: AsyncSession, university_id: int) -> t
     return row.lat, row.lng
 
 
+# Makes the user's search text safe for SQL "LIKE" (so % and _ are treated as normal characters).
 def _escape_like(text: str) -> str:
     return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
+# SEARCH: builds one SQL query step by step — each filter the user chose adds a WHERE condition.
+# Returns one "page" of results (limit/offset) plus the total count (for endless scrolling).
 async def search(session: AsyncSession, params: ListingSearchParams) -> ListingPage:
+    # If a university is chosen, calculate each listing's distance to it.
     distance = None
     if params.universityId is not None:
         distance = distance_km(*await university_coordinates(session, params.universityId))
 
+    # Only active listings, and never listings from banned owners.
     query = _summary_query(distance).where(Listing.status == "active", User.is_banned.is_(False))
 
+    # Free-text search in title, description, address and neighborhood name.
     if params.q:
         pattern = f"%{_escape_like(params.q)}%"
         query = query.where(
@@ -173,6 +199,7 @@ async def search(session: AsyncSession, params: ListingSearchParams) -> ListingP
     if params.furnished:
         query = query.where(Listing.furnished == params.furnished)
     if params.forGender:
+        # e.g. a female student sees listings for "female" or "any".
         query = query.where(Listing.gender_preference.in_([params.forGender, "any"]))
     if params.neighborhoodId is not None:
         query = query.where(Listing.neighborhood_id == params.neighborhoodId)
@@ -181,8 +208,10 @@ async def search(session: AsyncSession, params: ListingSearchParams) -> ListingP
     if distance is not None and params.maxDistanceKm is not None:
         query = query.where(distance <= params.maxDistanceKm)
 
+    # How many listings match in total (before cutting into pages).
     total = await session.scalar(select(func.count()).select_from(query.order_by(None).subquery()))
 
+    # Sorting options: newest, cheapest, most expensive, nearest, recently confirmed.
     order = {
         "newest": [Listing.created_at.desc()],
         "price_asc": [Listing.rent_amount.asc()],
@@ -200,6 +229,7 @@ async def search(session: AsyncSession, params: ListingSearchParams) -> ListingP
     )
 
 
+# The owner's own listings ("My listings" screen), newest first, without removed ones.
 async def my_listings(session: AsyncSession, owner_id: uuid.UUID) -> list[ListingSummary]:
     rows = (
         await session.execute(
@@ -211,6 +241,11 @@ async def my_listings(session: AsyncSession, owner_id: uuid.UUID) -> list[Listin
     return [ListingSummary.model_validate(_summary_fields(row)) for row in rows]
 
 
+# LISTING DETAILS page. Also applies the visibility rules:
+#  - removed listings: only admins see them
+#  - hidden listings or banned owners: only the owner/admin
+#  - owner's phone number: only if the owner made it visible
+# and counts one more view (when someone else opens it).
 async def detail(session: AsyncSession, listing_id: uuid.UUID, viewer) -> ListingDetail:  # type: ignore[no-untyped-def]
     """Full listing as `viewer` (a row from profiles.active_user) is allowed to see it."""
     distance = None
@@ -289,11 +324,13 @@ async def detail(session: AsyncSession, listing_id: uuid.UUID, viewer) -> Listin
     )
 
 
+# Before saving a listing: the neighborhood must be one of ours.
 async def check_neighborhood(session: AsyncSession, neighborhood_id: int) -> None:
     if await session.scalar(select(Neighborhood.id).where(Neighborhood.id == neighborhood_id)) is None:
         raise ApiError(400, "INVALID_NEIGHBORHOOD", "Choose a listed neighborhood.")
 
 
+# Before saving a listing: you can only attach photos YOU uploaded (not someone else's).
 async def check_photos(session: AsyncSession, urls: list[str], owner_id: uuid.UUID) -> None:
     """Uploaded photos (/api/photos/...) must have been uploaded by this user."""
     ids = {uuid.UUID(url.rsplit("/", 1)[1]) for url in urls if UPLOADED_PHOTO_RE.match(url)}
@@ -306,6 +343,7 @@ async def check_photos(session: AsyncSession, urls: list[str], owner_id: uuid.UU
         raise ApiError(400, "INVALID_PHOTO", "One of the photos could not be found. Upload it again.")
 
 
+# Prepares the listing_photos rows to insert, keeping the photo order (0, 1, 2...).
 def photo_rows(listing_id: uuid.UUID, urls: list[str]) -> list[dict[str, Any]]:
     return [{"listing_id": listing_id, "url": url, "sort_order": index} for index, url in enumerate(urls)]
 
@@ -330,6 +368,11 @@ async def listing_refs(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.
     }
 
 
+# "RECOMMENDED FOR YOU" (Home screen). Gives each listing points:
+#   fits the budget (from the roommate profile) +40 · in a preferred area +25
+#   within 2 km of the university +20 (within 5 km +10) · confirmed in the last 14 days +10
+#   big enough for the group +5
+# Then returns the top 10, with the reasons shown as tags in the app.
 async def recommended(session: AsyncSession, viewer, profile: RoommateProfile | None, gender: str) -> list[RecommendedListing]:  # type: ignore[no-untyped-def]
     """Rank active listings for a student: budget, preferred areas, distance to their university, freshness."""
     distance = None
@@ -382,14 +425,18 @@ async def recommended(session: AsyncSession, viewer, profile: RoommateProfile | 
             summary = ListingSummary.model_validate(_summary_fields(row))
             scored.append((score, row.distance if row.distance is not None else 0.0, RecommendedListing(listing=summary, reasons=reasons)))
 
+    # Highest score first; if equal, nearest first. Keep the top 10.
     scored.sort(key=lambda item: (-item[0], item[1]))
     return [item[2] for item in scored[:10]]
 
 
+# How many days ago a date was.
 def _days_since(moment: dt.datetime) -> int:
     return (dt.datetime.now(dt.timezone.utc) - moment).days
 
 
+# PERMISSION CHECK before edit / delete / confirm: only the owner (or an admin) may change a listing.
+# Anyone else gets 403 "Only the owner can change this listing."
 async def owned_listing(session: AsyncSession, listing_id: uuid.UUID, viewer) -> Listing:  # type: ignore[no-untyped-def]
     """A listing the viewer may change: their own, or any if they are an admin."""
     listing = await session.get(Listing, listing_id)

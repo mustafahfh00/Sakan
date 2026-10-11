@@ -25,8 +25,19 @@ import { confirmAction } from '@/utils/dialogs';
 import { getErrorMessage } from '@/utils/errors';
 import { formatRent } from '@/utils/listings';
 
-const PAGE = 30;
+/**
+ * CHAT SCREEN (one conversation). The address contains the chat id: /chat/<conversationId>.
+ * - Messages are loaded 30 at a time (scroll up for older ones).
+ * - Every 4 seconds it asks the server for new messages ("polling" — not real-time sockets).
+ * - When new messages appear while the chat is open, they are marked as read.
+ * - Can attach the listing you came from, block/unblock the person, and report a message or user
+ *   (long-press a message).
+ */
 
+const PAGE = 30; // messages per page
+
+// After sending/reading/blocking: tell React Query to reload the chat list, this chat and the
+// unread badge, so every screen shows the new state.
 function refreshChatQueries(queryClient: ReturnType<typeof useQueryClient>) {
   return queryClient.invalidateQueries({
     predicate: (query) => {
@@ -50,6 +61,8 @@ export default function ChatScreen() {
   const conversation = useGetConversation(conversationId, {
     query: { queryKey: getGetConversationQueryKey(conversationId), refetchInterval: 15_000 },
   });
+  // Messages, newest first. "Next page" = older messages (before the oldest one we have).
+  // refetchInterval: 4_000 → check for new messages every 4 seconds.
   const messages = useInfiniteQuery({
     queryKey: [...getGetMessagesQueryKey(conversationId), 'infinite'],
     queryFn: ({ pageParam }) => getMessages(conversationId, { limit: PAGE, before: pageParam }),
@@ -75,6 +88,7 @@ export default function ChatScreen() {
   const other = conversation.data?.otherUser;
   const canMessage = conversation.data?.canMessage ?? true;
 
+  // SEND button: send the text (+ the listing if attached), clear the box, refresh the chat.
   const submit = async () => {
     const body = text.trim();
     if (!body || send.isPending) return;
@@ -92,6 +106,7 @@ export default function ChatScreen() {
     }
   };
 
+  // BLOCK / UNBLOCK button: unblock straight away; block only after "Are you sure?".
   const toggleBlock = () => {
     if (!other) return;
     if (conversation.data?.blockedByMe) {
@@ -221,6 +236,7 @@ export default function ChatScreen() {
   );
 }
 
+// One message bubble: mine on one side, theirs on the other. Long-press → report.
 function Bubble({ message, onLongPress }: { message: Message; onLongPress: () => void }) {
   const colors = useColors();
   const mine = message.isMine;

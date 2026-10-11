@@ -28,10 +28,19 @@ import { useColors } from '@/hooks/useColors';
 import { getErrorMessage } from '@/utils/errors';
 import { AMENITIES, BILLS, FURNISHED_OPTIONS, GENDER_PREFERENCES, LISTING_TYPES } from '@/utils/listings';
 
+/**
+ * THE LISTING FORM — used by BOTH "New listing" and "Edit listing" screens.
+ * Sections: type, title, description, rent + currency, bills, rooms, furnished, occupants,
+ * gender preference, neighborhood, address, map position ("use my location"), amenities,
+ * available-from date, and up to 10 photos (each one uploaded to the server as soon as it's picked).
+ * The parent screen decides what happens on submit (create or update).
+ */
+
 const MAX_PHOTOS = 10;
 
 // Mirrors the server's ListingInput rules (artifacts/api-server/app/schemas.py).
 // Number fields are text while typing and converted on submit.
+// The form's rules (Zod) — the same limits the server checks (title 5-160 chars, rent > 0, ...).
 function makeSchema(t: TFunction) {
   const whole = (min: number, max: number, optional = false) =>
     z.string().trim().refine(
@@ -74,10 +83,12 @@ function makeSchema(t: TFunction) {
 
 export type ListingFormValues = z.infer<ReturnType<typeof makeSchema>>;
 
+// Today's date as "YYYY-MM-DD".
 function today(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+// Starting values: the existing listing (edit) or empty fields (new).
 function fromListing(listing?: ListingDetail): ListingFormValues {
   return {
     type: listing?.type ?? 'apartment',
@@ -105,6 +116,7 @@ function fromListing(listing?: ListingDetail): ListingFormValues {
   };
 }
 
+// Converts the form's text fields into the exact data the server expects (numbers, nulls...).
 function toListingInput(values: ListingFormValues): ListingInput {
   const optionalInt = (value: string) => (value.trim() === '' ? null : Number(value));
   return {
@@ -167,6 +179,8 @@ export function ListingForm({ listing, submitLabel, onSubmit }: Props) {
   const lat = form.watch('lat');
   const lng = form.watch('lng');
 
+  // ADD PHOTOS: open the phone's gallery, then upload each chosen photo (POST /api/photos)
+  // and add its address to the form.
   const pickPhotos = async () => {
     setPhotoError(null);
     const remaining = MAX_PHOTOS - photos.length;
@@ -191,6 +205,7 @@ export function ListingForm({ listing, submitLabel, onSubmit }: Props) {
     }
   };
 
+  // "USE MY LOCATION": ask permission, read the GPS position, and put it in the lat/lng fields.
   const pinCurrentLocation = async () => {
     setLocating(true);
     try {
@@ -209,6 +224,7 @@ export function ListingForm({ listing, submitLabel, onSubmit }: Props) {
     }
   };
 
+  // SUBMIT: check the form, convert it, and give it to the parent screen (create or update).
   const submit = form.handleSubmit(async (values) => {
     setServerError(null);
     try {
@@ -486,6 +502,7 @@ export function ListingForm({ listing, submitLabel, onSubmit }: Props) {
   );
 }
 
+// A titled block of fields, with an optional hint and error message.
 function Group({ title, hint, error, children }: { title: string; hint?: string; error?: string; children: React.ReactNode }) {
   const colors = useColors();
   return (

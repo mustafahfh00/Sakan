@@ -1,6 +1,9 @@
 """Every error the API returns has the same shape: {"error": {"code", "message"}}.
 
 The mobile app reads error.message and shows it to the user (utils/errors.ts).
+
+Example: a wrong password returns
+    401  {"error": {"code": "INVALID_CREDENTIALS", "message": "Email or password is incorrect."}}
 """
 
 import logging
@@ -13,6 +16,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 logger = logging.getLogger("sakan")
 
+# Friendly names for fields, used in validation messages.
+# e.g. a missing "rentAmount" becomes "Rent is required." instead of a technical error.
 FIELD_LABELS = {
     "fullName": "Full name",
     "email": "Email",
@@ -61,18 +66,22 @@ FIELD_LABELS = {
 }
 
 
+# The error we "raise" anywhere in the code to stop and answer with an error.
+# Example:  raise ApiError(404, "LISTING_NOT_FOUND", "This listing could not be found.")
 class ApiError(Exception):
     def __init__(self, status: int, code: str, message: str, headers: dict[str, str] | None = None):
-        self.status = status
-        self.code = code
-        self.message = message
+        self.status = status  # HTTP status: 400 bad input, 401 not logged in, 403 not allowed, 404 not found...
+        self.code = code  # short code the app can check, e.g. "AUTH_REQUIRED"
+        self.message = message  # sentence shown to the user
         self.headers = headers
 
 
+# Builds the JSON answer {"error": {"code", "message"}} with the given status.
 def error_response(status: int, code: str, message: str, headers: dict[str, str] | None = None) -> JSONResponse:
     return JSONResponse({"error": {"code": code, "message": message}}, status_code=status, headers=headers)
 
 
+# Only for the API documentation (/api/docs): lists which errors an endpoint can return.
 def error_responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
     """OpenAPI docs entry for routes that can return these error statuses."""
     from .schemas import ErrorEnvelope
@@ -80,6 +89,8 @@ def error_responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
     return {status: {"model": ErrorEnvelope} for status in statuses}
 
 
+# When input is invalid (missing field, too short, wrong type...), Pydantic gives a technical
+# error. This turns it into one simple sentence, e.g. "Password must be at least 8 characters."
 def validation_message(error: dict[str, Any]) -> str:
     """Turn the first Pydantic error into one sentence a user can act on."""
     kind = error.get("type", "")
@@ -117,17 +128,21 @@ def validation_message(error: dict[str, Any]) -> str:
     return f"{label} has an invalid value."
 
 
+# Tells FastAPI how to answer for each kind of error. Called once in main.py.
 def register_error_handlers(app: FastAPI) -> None:
+    # Our own errors (raise ApiError(...)) → send them as they are.
     @app.exception_handler(ApiError)
     async def _api_error(_: Request, exc: ApiError) -> JSONResponse:
         return error_response(exc.status, exc.code, exc.message, exc.headers)
 
+    # Invalid input (checked automatically by the schemas in schemas.py) → 400 with a friendly sentence.
     @app.exception_handler(RequestValidationError)
     async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
         errors = exc.errors()
         message = validation_message(errors[0]) if errors else "Check your details."
         return error_response(400, "VALIDATION_ERROR", message)
 
+    # Address that doesn't exist (e.g. /api/abc) → 404 "This API route does not exist."
     @app.exception_handler(StarletteHTTPException)
     async def _http_error(_: Request, exc: StarletteHTTPException) -> JSONResponse:
         # Unknown routes and wrong methods both answer 404, like the old Express router.
@@ -135,6 +150,8 @@ def register_error_handlers(app: FastAPI) -> None:
             return error_response(404, "NOT_FOUND", "This API route does not exist.")
         return error_response(exc.status_code, "HTTP_ERROR", str(exc.detail))
 
+    # Any unexpected crash (a bug) → write the details to the log, but show the user only
+    # a safe general message (never internal details).
     @app.exception_handler(Exception)
     async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
         logger.exception("Unhandled API error on %s %s", request.method, request.url.path)

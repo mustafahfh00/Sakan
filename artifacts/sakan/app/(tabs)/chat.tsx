@@ -9,6 +9,12 @@ import { initials } from '@/components/RoommateCard';
 import { useColors } from '@/hooks/useColors';
 import { getErrorMessage } from '@/utils/errors';
 
+/**
+ * CHAT TAB: the list of my conversations (person, listing, last message, unread badge).
+ * Refreshes every 10 seconds to show new messages. Tap one to open the chat screen.
+ */
+
+// Time of the last message: "14:05" if today, otherwise "11 Oct".
 function shortTime(iso: string | null): string {
   if (!iso) return '';
   const date = new Date(iso);

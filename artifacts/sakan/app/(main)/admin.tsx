@@ -24,6 +24,14 @@ import { useColors } from '@/hooks/useColors';
 import { confirmAction } from '@/utils/dialogs';
 import { getErrorMessage } from '@/utils/errors';
 
+/**
+ * ADMIN PANEL (admins only — the server also refuses non-admins with 403).
+ * Top: platform statistics. Then two tabs:
+ *   Reports  → open/resolved reports; each card has actions: dismiss, remove listing,
+ *              delete message, ban/unban the responsible user.
+ *   Feedback → what users wrote, with their star rating.
+ */
+
 type Tab = 'reports' | 'feedback';
 
 export default function AdminScreen() {
@@ -110,6 +118,7 @@ export default function AdminScreen() {
   );
 }
 
+// One report: what was reported, why, by whom, and the admin's action buttons.
 function ReportCard({ report }: { report: AdminReport }) {
   const { t } = useTranslation();
   const colors = useColors();
@@ -121,6 +130,7 @@ function ReportCard({ report }: { report: AdminReport }) {
   const refresh = () =>
     queryClient.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === 'string' && (q.queryKey[0] as string).startsWith('/api/admin') });
 
+  // An admin decision: ask "Are you sure?", then POST /api/admin/reports/<id>/resolve and refresh.
   const act = (action: ResolveReportAction) =>
     confirmAction({
       title: t(`admin.action.${action}`),
@@ -181,6 +191,7 @@ function ReportCard({ report }: { report: AdminReport }) {
   );
 }
 
+// A small action button (red when it's a dangerous action).
 function SmallButton({ icon, label, onPress, danger = false, disabled = false }: {
   icon: React.ComponentProps<typeof Feather>['name']; label: string; onPress: () => void; danger?: boolean; disabled?: boolean;
 }) {

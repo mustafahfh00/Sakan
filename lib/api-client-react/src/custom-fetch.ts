@@ -1,3 +1,16 @@
+/**
+ * THE FUNCTION THAT SENDS EVERY REQUEST FROM THE APP TO THE SERVER.
+ *
+ * The generated hooks (generated/api.ts, e.g. useLogin, useGetListing) all call
+ * customFetch() at the bottom of this file. It:
+ *   1) adds the server address in front of the path   (/api/listings → http://localhost:8080/api/listings)
+ *   2) adds the login token header                      (Authorization: Bearer <token>)
+ *   3) sends the request with fetch()
+ *   4) if the server answers an error (4xx/5xx) → throws an ApiError the screens can show
+ *   5) otherwise reads the JSON answer and returns it
+ *
+ * The server address and the token getter are set once in artifacts/sakan/app/_layout.tsx.
+ */
 export type CustomFetchOptions = RequestInit & {
   responseType?: "json" | "text" | "blob" | "auto";
 };
@@ -330,10 +343,12 @@ async function parseSuccessBody(
   }
 }
 
+// MAIN FUNCTION (see the explanation at the top of this file).
 export async function customFetch<T = unknown>(
   input: RequestInfo | URL,
   options: CustomFetchOptions = {},
 ): Promise<T> {
+  // 1) Put the server address in front of the path.
   input = applyBaseUrl(input);
   const { responseType = "auto", headers: headersInit, ...init } = options;
 
@@ -357,7 +372,7 @@ export async function customFetch<T = unknown>(
     headers.set("accept", DEFAULT_JSON_ACCEPT);
   }
 
-  // Attach bearer token when an auth getter is configured and no
+  // 2) Attach bearer token when an auth getter is configured and no
   // Authorization header has been explicitly provided.
   if (_authTokenGetter && !headers.has("authorization")) {
     const token = await _authTokenGetter();
@@ -368,12 +383,15 @@ export async function customFetch<T = unknown>(
 
   const requestInfo = { method, url: resolveUrl(input) };
 
+  // 3) Send the request.
   const response = await fetch(input, { ...init, method, headers });
 
+  // 4) Error status (e.g. 401, 404) → throw an ApiError with the server's {error: {code, message}}.
   if (!response.ok) {
     const errorData = await parseErrorBody(response, method);
     throw new ApiError(response, errorData, requestInfo);
   }
 
+  // 5) Success → return the JSON answer.
   return (await parseSuccessBody(response, responseType, requestInfo)) as T;
 }

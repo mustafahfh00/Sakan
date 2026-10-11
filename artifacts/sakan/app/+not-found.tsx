@@ -2,6 +2,7 @@ import { Link, Stack } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 
+/** Shown when the app is opened at an address that has no screen ("page not found"). */
 export default function NotFoundScreen() {
   const colors = useColors();
 

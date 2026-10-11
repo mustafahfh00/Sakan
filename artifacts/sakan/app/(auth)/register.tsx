@@ -25,6 +25,14 @@ import {
 } from '@workspace/api-client-react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+/**
+ * REGISTER SCREEN: create an account.
+ * Fields: name, email, Iraqi phone, password, account type (student / owner), gender,
+ * and university (students only — loaded from GET /api/universities).
+ * Success → logged in straight away and sent to the tabs.
+ */
+
+// A selectable pill button (used for Student/Owner and Female/Male).
 type ChoiceProps = {
   title: string;
   selected: boolean;
@@ -81,9 +89,11 @@ export default function RegisterScreen() {
       universityId: undefined,
     },
   });
+  // watch() = re-draw when this field changes (e.g. show the university list only for students).
   const role = form.watch('role');
   const selectedUniversity = form.watch('universityId');
 
+  // "Create account" button: check the form (registerSchema), then call register() from AuthContext.
   const submit = form.handleSubmit(async (values) => {
     setServerError(null);
     try {

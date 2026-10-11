@@ -1,3 +1,17 @@
+/**
+ * AUTH CONTEXT — remembers WHO IS LOGGED IN, for the whole app.
+ *
+ * A "context" is a value shared with every screen. Any screen can call `useAuth()` to get:
+ *   token        → the login token (null = not logged in)
+ *   user         → the logged-in user's profile (name, role, university...)
+ *   login()      → log in with email + password
+ *   register()   → create an account
+ *   signOut()    → log out
+ *   updateProfile(), refetchProfile()
+ *
+ * The token is saved on the device (utils/tokenStorage.ts), so you stay logged in
+ * after closing the app.
+ */
 import {
   getGetMeQueryKey,
   useGetMe,
@@ -23,8 +37,10 @@ import React, {
   useState,
 } from 'react';
 
+// The name under which the token is saved on the device.
 export const ACCESS_TOKEN_KEY = 'sakan_access_token';
 
+// Everything useAuth() gives to the screens.
 type AuthContextValue = {
   isReady: boolean;
   token: string | null;
@@ -40,13 +56,16 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+// Wraps the whole app (see app/_layout.tsx) and holds the login state.
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const [token, setToken] = useState<string | null>(null);
-  const [isReady, setIsReady] = useState(false);
+  const [isReady, setIsReady] = useState(false); // true once we checked the device for a saved token
+  // Generated hooks that call the server (POST /auth/login, POST /auth/register, PATCH /me).
   const loginMutation = useLogin();
   const registerMutation = useRegister();
   const updateMutation = useUpdateMe();
+  // GET /api/me — loads my profile, only when I have a token.
   const profileQuery = useGetMe({
     query: {
       queryKey: getGetMeQueryKey(),
@@ -56,6 +75,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     },
   });
 
+  // When the app opens: read the saved token from the device (if any).
   useEffect(() => {
     let cancelled = false;
     void readToken(ACCESS_TOKEN_KEY)
@@ -73,6 +93,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // After login/register: save the token on the device and remember the profile.
   const saveSession = useCallback(
     async (response: AuthResponse) => {
       await writeToken(ACCESS_TOKEN_KEY, response.accessToken);
@@ -82,6 +103,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [queryClient],
   );
 
+  // LOGIN: send email + password to the server; on success save the session.
   const login = useCallback(
     async (input: LoginRequest) => {
       const response = await loginMutation.mutateAsync({ data: input });
@@ -90,6 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [loginMutation, saveSession],
   );
 
+  // REGISTER: create the account; the server logs you in straight away.
   const register = useCallback(
     async (input: RegisterRequest) => {
       const response = await registerMutation.mutateAsync({ data: input });
@@ -98,6 +121,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [registerMutation, saveSession],
   );
 
+  // UPDATE PROFILE: send the changes, then show the new profile everywhere.
   const updateProfile = useCallback(
     async (input: ProfileUpdate) => {
       const updatedProfile = await updateMutation.mutateAsync({ data: input });
@@ -107,6 +131,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [queryClient, updateMutation],
   );
 
+  // LOG OUT: delete the token and forget all cached server data.
   const signOut = useCallback(async () => {
     try {
       await deleteToken(ACCESS_TOKEN_KEY);
@@ -120,6 +145,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     await profileQuery.refetch();
   }, [profileQuery]);
 
+  // If the server says the token is invalid/expired (401) or the account is banned (403),
+  // log out automatically → the app goes back to the login screen.
   useEffect(() => {
     const status = (profileQuery.error as { status?: number } | null)?.status;
     if (status === 401 || status === 403) {
@@ -127,6 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, [profileQuery.error, signOut]);
 
+  // The value shared with all screens (useMemo = only rebuilt when something changes).
   const value = useMemo<AuthContextValue>(
     () => ({
       isReady,
@@ -157,6 +185,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+// The hook screens use:  const { user, login, signOut } = useAuth();
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) throw new Error('useAuth must be used within AuthProvider.');

@@ -1,3 +1,16 @@
+"""Listing endpoints. The heavy logic lives in app/listings.py; these functions mostly check
+who you are, check permissions, and call it.
+
+    GET    /api/listings                     → search (Listings tab)
+    POST   /api/listings                     → post a new listing
+    GET    /api/me/listings                  → my listings
+    GET    /api/listings/recommended         → "Recommended for you" (Home)
+    GET    /api/listings/{id}                → one listing's page
+    PATCH  /api/listings/{id}                → edit (owner/admin only)
+    POST   /api/listings/{id}/confirm        → "still available" (owner/admin only)
+    DELETE /api/listings/{id}                → remove (owner/admin only)
+"""
+
 import logging
 import uuid
 from typing import Annotated
@@ -24,6 +37,8 @@ logger = logging.getLogger("sakan")
 router = APIRouter(tags=["listings"])
 
 
+# SEARCH LISTINGS: the filters come from the address (?type=...&maxRent=...), checked by
+# ListingSearchParams. You must be logged in and not banned.
 @router.get(
     "/listings",
     operation_id="searchListings",
@@ -37,6 +52,8 @@ async def search_listings(
     return await listings.search(session, params)
 
 
+# POST A NEW LISTING: check the neighborhood and photos, insert the listing and its photos,
+# then answer with the full listing.
 @router.post(
     "/listings",
     operation_id="createListing",
@@ -50,6 +67,7 @@ async def create_listing(body: ListingInput, user_id: CurrentUserId, session: Se
     await listings.check_photos(session, body.photos, viewer.id)
 
     listing_id = uuid.uuid4()
+    # Rename API fields to database columns (e.g. rentAmount → rent_amount).
     values = {listings.COLUMNS[field]: value for field, value in body.model_dump(exclude={"photos"}).items()}
     await session.execute(insert(Listing).values(id=listing_id, owner_id=viewer.id, **values))
     if body.photos:
@@ -60,6 +78,7 @@ async def create_listing(body: ListingInput, user_id: CurrentUserId, session: Se
     return await listings.detail(session, listing_id, viewer)
 
 
+# MY LISTINGS (owner's "My listings" screen).
 @router.get(
     "/me/listings",
     operation_id="getMyListings",
@@ -71,6 +90,7 @@ async def get_my_listings(user_id: CurrentUserId, session: SessionDep) -> list[L
     return await listings.my_listings(session, viewer.id)
 
 
+# RECOMMENDED FOR YOU: uses my gender and my roommate profile (budget, areas), if I have one.
 @router.get(
     "/listings/recommended",
     operation_id="getRecommendedListings",
@@ -85,6 +105,7 @@ async def get_recommended_listings(user_id: CurrentUserId, session: SessionDep) 
     return await listings.recommended(session, viewer, profile, gender)
 
 
+# ONE LISTING'S PAGE (visibility rules are in listings.detail).
 @router.get(
     "/listings/{listingId}",
     operation_id="getListing",
@@ -96,6 +117,8 @@ async def get_listing(listingId: uuid.UUID, user_id: CurrentUserId, session: Ses
     return await listings.detail(session, listingId, viewer)
 
 
+# EDIT A LISTING: only the owner or an admin (owned_listing checks that).
+# Only sent fields change. If photos are sent, they REPLACE the old photo list.
 @router.patch(
     "/listings/{listingId}",
     operation_id="updateListing",
@@ -116,6 +139,7 @@ async def update_listing(
         await listings.check_photos(session, photos, listing.owner_id)
 
     values = {listings.COLUMNS[field]: value for field, value in changes.items()}
+    # Re-activating a listing also counts as "confirmed available now".
     if changes.get("status") == "active" and listing.status != "active":
         values["last_confirmed_at"] = func.now()
     await session.execute(
@@ -134,6 +158,7 @@ async def update_listing(
     return await listings.detail(session, listing.id, viewer)
 
 
+# CONFIRM STILL AVAILABLE: resets the 30-day "maybe outdated" clock (last_confirmed_at = now).
 @router.post(
     "/listings/{listingId}/confirm",
     operation_id="confirmListing",
@@ -153,6 +178,7 @@ async def confirm_listing(listingId: uuid.UUID, user_id: CurrentUserId, session:
     return await listings.detail(session, listing.id, viewer)
 
 
+# REMOVE A LISTING ("soft delete": status becomes "removed", the row stays). Answers 204 = done, no content.
 @router.delete(
     "/listings/{listingId}",
     operation_id="deleteListing",

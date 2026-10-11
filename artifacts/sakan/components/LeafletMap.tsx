@@ -12,7 +12,12 @@ type Props = {
   onMarkerPress?: (id: string) => void;
 };
 
-/** Leaflet map in a WebView (phones). See LeafletMap.web.tsx for the browser version. */
+/**
+ * Leaflet map in a WebView (phones). See LeafletMap.web.tsx for the browser version.
+ * Expo automatically uses the ".web.tsx" file in the browser and this one on phones.
+ * The map page itself is built by leafletHtml.ts; when a pin is tapped, the page sends a
+ * message back and onMarkerPress(id) runs.
+ */
 export function LeafletMap({ markers, height, onMarkerPress }: Props) {
   const colors = useColors();
   const { primary, accent } = colors;

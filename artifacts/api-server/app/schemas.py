@@ -1,4 +1,12 @@
-"""Request and response bodies.
+"""Request and response bodies (Pydantic models): the SHAPE of the data going in and out.
+
+- "...Input" / "...Request" classes = what the app SENDS. FastAPI checks them automatically:
+  wrong type, missing field, too long, unknown extra field → 400 error with a friendly
+  message (errors.py), and the endpoint code never even runs.
+- The other classes = what the server ANSWERS (the JSON the app receives).
+
+Example: RegisterRequest says a password must be 8-72 characters and a phone must look
+like +964 7XX XXX XXXX.
 
 These mirror lib/api-spec/openapi.yaml (the contract the mobile app is generated
 from) and the Zod rules in lib/api-zod/src/auth.ts, so the phone and the server
@@ -28,6 +36,7 @@ EMAIL_RE = re.compile(
 )
 
 
+# Validators: small functions that check one value and raise an error with a friendly message.
 def _check_phone(value: str) -> str:
     if not PHONE_RE.match(value):
         raise ValueError("Use the format +964 7XX XXX XXXX.")
@@ -45,6 +54,7 @@ def _js_iso(value: dt.datetime) -> str:
     return value.astimezone(dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+# Reusable field types with their rules, e.g. FullName = text, spaces trimmed, 2-120 characters.
 FullName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=120)]
 Email = Annotated[str, StringConstraints(strip_whitespace=True), AfterValidator(_check_email)]
 Phone = Annotated[str, StringConstraints(strip_whitespace=True), AfterValidator(_check_phone)]
@@ -57,11 +67,14 @@ Gender = Literal["male", "female"]
 Language = Literal["en", "ckb", "ar"]
 
 
+# Parent of every INPUT model: rejects unknown fields and wrong types (strict checking).
 class RequestModel(BaseModel):
     # extra="forbid" matches Zod's .strict(); strict=True stops "5" being accepted as 5.
     model_config = ConfigDict(extra="forbid", strict=True)
 
 
+# ---------------------------------------------------------------- accounts
+# POST /api/auth/register — a new account. Students must also choose a university.
 class RegisterRequest(RequestModel):
     fullName: FullName
     email: Email
@@ -78,11 +91,13 @@ class RegisterRequest(RequestModel):
         return self
 
 
+# POST /api/auth/login — email + password.
 class LoginRequest(RequestModel):
     email: Email
     password: Annotated[str, StringConstraints(min_length=1, max_length=72)]
 
 
+# PATCH /api/me — change some profile fields (only the ones sent are changed).
 class ProfileUpdate(RequestModel):
     fullName: FullName | None = None
     phone: Phone | None = None
@@ -102,10 +117,12 @@ class ProfileUpdate(RequestModel):
         return self
 
 
+# Answer of GET /api/healthz: {"status": "ok"}.
 class HealthStatus(BaseModel):
     status: str
 
 
+# A user's profile as the app receives it (never includes the password hash).
 class UserProfile(BaseModel):
     id: uuid.UUID
     role: Literal["student", "owner", "admin"]
@@ -123,11 +140,13 @@ class UserProfile(BaseModel):
     createdAt: JsDateTime
 
 
+# Answer of login/register: the login token + the user's profile.
 class AuthResponse(BaseModel):
     accessToken: str
     user: UserProfile
 
 
+# One university, as shown in dropdowns and on the map.
 class University(BaseModel):
     id: int
     nameEn: str
@@ -163,15 +182,18 @@ Amenity = Literal[
     "AC", "heating", "washing_machine", "kitchen", "balcony", "parking", "elevator", "security", "internet"
 ]
 
+# What an uploaded photo address looks like: /api/photos/<id>.
 UPLOADED_PHOTO_RE = re.compile(r"^/api/photos/[0-9a-f-]{36}$")
 
 
+# A photo must be uploaded through the app, or be a secure https:// link.
 def _check_photo_url(value: str) -> str:
     if not (value.startswith("https://") or UPLOADED_PHOTO_RE.match(value)):
         raise ValueError("Photos must be uploaded through the app or use an https:// link.")
     return value
 
 
+# Removes duplicates from a list, keeping the order.
 def _unique(values: list[str]) -> list[str]:
     return list(dict.fromkeys(values))
 
@@ -196,6 +218,7 @@ Amenities = Annotated[list[Amenity], Field(max_length=9), AfterValidator(_unique
 Photos = Annotated[list[PhotoUrl], Field(max_length=10), AfterValidator(_unique)]
 
 
+# POST /api/listings — everything needed to post a new listing (with the limits for each field).
 class ListingInput(RequestModel):
     type: ListingType
     title: Title
@@ -226,6 +249,8 @@ class ListingInput(RequestModel):
         return self
 
 
+# PATCH /api/listings/{id} — edit a listing: every field is optional, only sent ones change.
+# The owner can also change the status (active / rented / hidden).
 class ListingUpdate(RequestModel):
     type: ListingType | None = None
     title: Title | None = None
@@ -266,12 +291,14 @@ class ListingUpdate(RequestModel):
         return self
 
 
+# Where to show the listing on the map. approximate=True → only the neighborhood (privacy).
 class ListingLocation(BaseModel):
     lat: float
     lng: float
     approximate: bool
 
 
+# The owner as shown on a listing page.
 class ListingOwner(BaseModel):
     id: uuid.UUID
     fullName: str
@@ -284,6 +311,7 @@ class ListingPhoto(BaseModel):
     url: str
 
 
+# A listing CARD (in lists and search results): the main facts only.
 class ListingSummary(BaseModel):
     id: uuid.UUID
     type: ListingType
@@ -305,6 +333,7 @@ class ListingSummary(BaseModel):
     createdAt: JsDateTime
 
 
+# The full listing PAGE = the card + description, photos, owner, views, etc.
 class ListingDetail(ListingSummary):
     description: str
     billsIncluded: list[str]
@@ -319,6 +348,7 @@ class ListingDetail(ListingSummary):
     isMine: bool
 
 
+# One page of search results (the app loads more pages while scrolling).
 class ListingPage(BaseModel):
     items: list[ListingSummary]
     total: int
@@ -326,6 +356,7 @@ class ListingPage(BaseModel):
     offset: int
 
 
+# Answer after uploading a photo: its address, e.g. /api/photos/<id>.
 class PhotoUploadResult(BaseModel):
     url: str
 
@@ -333,6 +364,8 @@ class PhotoUploadResult(BaseModel):
 SortOrder = Literal["newest", "price_asc", "price_desc", "distance", "recently_confirmed"]
 
 
+# GET /api/listings?... — all the search filters (all optional). Also checks that a
+# distance filter comes with a university, and min rent ≤ max rent.
 class ListingSearchParams(BaseModel):
     """Query string of GET /listings. Not strict: query values always arrive as text."""
 
@@ -362,6 +395,7 @@ class ListingSearchParams(BaseModel):
         return self
 
 
+# One "Recommended for you" item: the listing + why it was recommended.
 class RecommendedListing(BaseModel):
     listing: ListingSummary
     reasons: list[Literal["budget", "area", "near_university", "fresh", "fits_group"]]
@@ -371,6 +405,7 @@ class RecommendedListing(BaseModel):
 LooseUuid = Annotated[uuid.UUID, Field(strict=False)]  # JSON sends UUIDs as strings
 
 
+# Short versions of a user and a listing, used inside chats and reports.
 class UserRef(BaseModel):
     id: uuid.UUID
     fullName: str
@@ -402,6 +437,7 @@ Budget = Annotated[int, Field(ge=0, le=100_000_000)]
 Interest = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 
 
+# Removes duplicates ignoring upper/lower case ("Music" and "music" count once).
 def _unique_ignore_case(values: list[str]) -> list[str]:
     seen: dict[str, str] = {}
     for value in values:
@@ -409,6 +445,7 @@ def _unique_ignore_case(values: list[str]) -> list[str]:
     return list(seen.values())
 
 
+# PUT /api/me/roommate-profile — create or update my roommate profile (habits, budget, areas).
 class RoommateProfileInput(RequestModel):
     isActive: bool = True
     situation: Situation
@@ -435,6 +472,7 @@ class RoommateProfileInput(RequestModel):
         return self
 
 
+# A roommate profile as the app receives it.
 class RoommateProfile(BaseModel):
     isActive: bool
     situation: Situation
@@ -465,6 +503,7 @@ class RoommatePerson(BaseModel):
     avatarUrl: str | None
 
 
+# One result in the Roommates tab: the person, their profile, the score and the reasons.
 class RoommateMatch(BaseModel):
     user: RoommatePerson
     profile: RoommateProfile
@@ -481,6 +520,7 @@ class RoommatePage(BaseModel):
     offset: int
 
 
+# GET /api/roommates?... — optional filters for the roommate search.
 class RoommateSearchParams(BaseModel):
     situation: Situation | None = None
     neighborhoodId: NeighborhoodId | None = None
@@ -493,11 +533,13 @@ class RoommateSearchParams(BaseModel):
 MessageBody = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
+# POST /api/conversations — open a chat with someone (optionally about a listing).
 class StartConversation(RequestModel):
     userId: LooseUuid
     listingId: LooseUuid | None = None
 
 
+# POST /api/conversations/{id}/messages — the text of a new message (1-2000 characters).
 class SendMessage(RequestModel):
     body: MessageBody
     sharedListingId: LooseUuid | None = None
@@ -513,6 +555,7 @@ class Message(BaseModel):
     isMine: bool
 
 
+# One chat in the Chat tab: the other person, last message, unread count, blocked or not.
 class Conversation(BaseModel):
     id: uuid.UUID
     otherUser: UserRef
@@ -554,6 +597,7 @@ ReportStatus = Literal["open", "resolved", "dismissed"]
 OptionalNote = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None
 
 
+# POST /api/reports — report a listing, user or message, with a reason.
 class ReportInput(RequestModel):
     targetType: ReportTargetType
     targetId: LooseUuid
@@ -571,6 +615,7 @@ class Report(BaseModel):
     createdAt: JsDateTime
 
 
+# A report as the ADMIN sees it: plus who reported, what it's about, and its owner.
 class AdminReport(Report):
     reporter: UserRef
     targetLabel: str
@@ -584,6 +629,7 @@ class AdminReportParams(BaseModel):
     status: ReportStatus = "open"
 
 
+# The admin's decision on a report: dismiss it, remove the listing, delete the message, or ban.
 class ResolveReport(RequestModel):
     action: Literal["dismiss", "remove_listing", "delete_message", "ban_user"]
     note: OptionalNote = None
@@ -594,6 +640,7 @@ class BanInput(RequestModel):
     note: OptionalNote = None
 
 
+# POST /api/feedback — rating 1-5 + text.
 class FeedbackInput(RequestModel):
     rating: Annotated[int, Field(ge=1, le=5)]
     text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=2000)]
@@ -607,6 +654,7 @@ class Feedback(BaseModel):
     user: UserRef
 
 
+# The numbers on the admin panel.
 class AdminStats(BaseModel):
     students: int
     owners: int
@@ -621,10 +669,12 @@ class AdminStats(BaseModel):
 
 
 # ---------------------------------------------------------------- AI assistant
+# POST /api/assistant/search — the student's sentence.
 class AssistantQuery(RequestModel):
     message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=500)]
 
 
+# The filters the assistant understood from the sentence (same names as the normal search).
 class AssistantFilters(BaseModel):
     type: ListingType | None = None
     minRent: int | None = None
@@ -640,6 +690,7 @@ class AssistantFilters(BaseModel):
     sort: SortOrder = "newest"
 
 
+# The assistant's answer: a sentence, the filters, the listings found, and "openai" or "rules".
 class AssistantReply(BaseModel):
     reply: str
     filters: AssistantFilters
@@ -649,6 +700,7 @@ class AssistantReply(BaseModel):
     source: Literal["openai", "rules"]
 
 
+# The standard error shape: {"error": {"code", "message"}} (see errors.py).
 class ErrorBody(BaseModel):
     code: str
     message: str

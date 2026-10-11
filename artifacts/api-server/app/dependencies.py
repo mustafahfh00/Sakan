@@ -1,3 +1,12 @@
+"""Dependencies: small helpers FastAPI runs BEFORE an endpoint, and passes in as parameters.
+
+An endpoint written like
+    async def get_me(user_id: CurrentUserId, session: SessionDep): ...
+automatically gets:
+  - user_id → the logged-in user (or the request is rejected with 401)
+  - session → a database session (database.py)
+"""
+
 import uuid
 from typing import Annotated
 
@@ -10,11 +19,15 @@ from .database import get_session
 from .errors import ApiError
 from .security import read_access_token
 
+# Shortcut type: "give me a database session".
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
+# Reads the "Authorization: Bearer <token>" header from the request.
 _bearer = HTTPBearer(auto_error=False, bearerFormat="JWT")
 
 
+# The login check used by every protected endpoint.
+# No token → 401 "Sign in to continue". Bad or expired token → 401 "Your session has expired".
 async def require_auth(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
 ) -> uuid.UUID:
@@ -27,4 +40,5 @@ async def require_auth(
     return user_id
 
 
+# Shortcut type: "give me the id of the logged-in user" (runs require_auth first).
 CurrentUserId = Annotated[uuid.UUID, Depends(require_auth)]

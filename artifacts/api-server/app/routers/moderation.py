@@ -1,4 +1,15 @@
-"""Reports from users, the admin moderation queue, and app feedback."""
+"""Reports from users, the admin moderation queue, and app feedback.
+
+For everyone:
+    POST /api/reports   → report a listing, a person or a message
+    POST /api/feedback  → rate the app (1-5 stars) + comment
+Admins only (everyone else gets 403 "Only administrators can do this."):
+    GET  /api/admin/reports                → reports to review
+    POST /api/admin/reports/{id}/resolve   → decide: dismiss / remove listing / delete message / ban
+    POST /api/admin/users/{id}/ban         → ban or unban a user
+    GET  /api/admin/feedback               → read feedback
+    GET  /api/admin/stats                  → numbers for the admin panel
+"""
 
 import uuid
 from typing import Annotated
@@ -25,9 +36,11 @@ from ..schemas import (
 
 router = APIRouter(tags=["moderation"])
 
+# Some actions only make sense for one kind of report (you can't "remove a listing" for a message report).
 ACTION_TARGETS = {"remove_listing": "listing", "delete_message": "message"}
 
 
+# Converts a report row to the answer shape.
 def _report_out(report: m.Report) -> Report:
     return Report(
         id=report.id, targetType=report.target_type, targetId=report.target_id, reason=report.reason,  # type: ignore[arg-type]
@@ -46,6 +59,8 @@ async def _target_owner(session: SessionDep, target_type: str, target_id: uuid.U
     return message.sender_id if message else None
 
 
+# REPORT SOMETHING. Rules: it must exist, you can't report yourself, and you can only report
+# a message from a chat you are in. Reporting the same thing twice doesn't create a duplicate.
 @router.post("/reports", operation_id="createReport", summary="Report a listing, a person or a message",
              status_code=201, responses=error_responses(400, 401, 404))
 async def create_report(body: ReportInput, user_id: CurrentUserId, session: SessionDep) -> Report:
@@ -85,6 +100,7 @@ async def create_report(body: ReportInput, user_id: CurrentUserId, session: Sess
     return _report_out(report)
 
 
+# SEND FEEDBACK about the app.
 @router.post("/feedback", operation_id="sendFeedback", summary="Rate the app and tell us what to improve",
              status_code=201, response_class=Response, responses=error_responses(400, 401))
 async def send_feedback(body: FeedbackInput, user_id: CurrentUserId, session: SessionDep) -> Response:
@@ -95,6 +111,7 @@ async def send_feedback(body: FeedbackInput, user_id: CurrentUserId, session: Se
 
 
 # ---------------------------------------------------------------- admin
+# The admin check: logged in AND role == "admin", otherwise 403.
 async def require_admin(user_id: CurrentUserId, session: SessionDep):  # type: ignore[no-untyped-def]
     viewer = await active_user(session, user_id)
     if viewer.role != "admin":
@@ -102,9 +119,11 @@ async def require_admin(user_id: CurrentUserId, session: SessionDep):  # type: i
     return viewer
 
 
+# Shortcut: an endpoint with `admin: Admin` only works for admins.
 Admin = Annotated[object, Depends(require_admin)]
 
 
+# A short human description of what was reported (listing title, person's name, or the message text).
 async def _label(session: SessionDep, target_type: str, target_id: uuid.UUID) -> str:
     if target_type == "listing":
         listing = await session.get(m.Listing, target_id)
@@ -118,6 +137,7 @@ async def _label(session: SessionDep, target_type: str, target_id: uuid.UUID) ->
     return f"“{message.body[:120]}{'…' if len(message.body) > 120 else ''}”"
 
 
+# ADMIN: list reports (open ones by default), newest first, with who reported and who is responsible.
 @router.get("/admin/reports", operation_id="getAdminReports", summary="Reports to review (admins)",
             responses=error_responses(401, 403))
 async def get_admin_reports(params: Annotated[AdminReportParams, Query()], admin: Admin, session: SessionDep) -> list[AdminReport]:
@@ -149,6 +169,12 @@ async def get_admin_reports(params: Annotated[AdminReportParams, Query()], admin
     return result
 
 
+# ADMIN: decide on a report.
+#   dismiss        → nothing wrong, close it
+#   remove_listing → the listing's status becomes "removed"
+#   delete_message → the message is deleted
+#   ban_user       → the responsible user is banned (admins can't be banned)
+# Every open report about the same thing is closed too, and the decision is logged (admin_actions).
 @router.post("/admin/reports/{reportId}/resolve", operation_id="resolveReport",
              summary="Act on a report (admins)", responses=error_responses(400, 401, 403, 404, 409))
 async def resolve_report(reportId: int, body: ResolveReport, admin: Admin, session: SessionDep) -> Report:
@@ -188,6 +214,8 @@ async def resolve_report(reportId: int, body: ResolveReport, admin: Admin, sessi
     return _report_out(report)
 
 
+# ADMIN: ban or unban a user directly. A banned user can't log in or use the app,
+# and their listings are hidden. Logged in admin_actions.
 @router.post("/admin/users/{userId}/ban", operation_id="setUserBanned", summary="Ban or unban a user (admins)",
              status_code=204, response_class=Response, responses=error_responses(400, 401, 403, 404))
 async def set_user_banned(userId: uuid.UUID, body: BanInput, admin: Admin, session: SessionDep) -> Response:
@@ -203,6 +231,7 @@ async def set_user_banned(userId: uuid.UUID, body: BanInput, admin: Admin, sessi
     return Response(status_code=204)
 
 
+# ADMIN: read the latest 200 feedback entries.
 @router.get("/admin/feedback", operation_id="getAdminFeedback", summary="Feedback from users (admins)",
             responses=error_responses(401, 403))
 async def get_admin_feedback(admin: Admin, session: SessionDep) -> list[Feedback]:
@@ -221,6 +250,7 @@ async def get_admin_feedback(admin: Admin, session: SessionDep) -> list[Feedback
     ]
 
 
+# ADMIN: platform numbers — each one is a SQL COUNT (students, owners, listings, reports...).
 @router.get("/admin/stats", operation_id="getAdminStats", summary="Platform numbers (admins)",
             responses=error_responses(401, 403))
 async def get_admin_stats(admin: Admin, session: SessionDep) -> AdminStats:

@@ -19,6 +19,11 @@ type Props = {
 };
 
 /** Report a listing, a person or a message. Visible while `target` is set. */
+/**
+ * THE REPORT POP-UP: choose a reason (scam, already rented, wrong price, inappropriate,
+ * harassment, other) + optional details → POST /api/reports. Used for listings, users and messages.
+ * It is open when `target` is set, closed when it's null.
+ */
 export function ReportSheet({ target, onClose }: Props) {
   const { t } = useTranslation();
   const colors = useColors();
@@ -35,6 +40,7 @@ export function ReportSheet({ target, onClose }: Props) {
     onClose();
   };
 
+  // SEND REPORT button.
   const submit = async () => {
     if (!target || !reason) return;
     setError(null);

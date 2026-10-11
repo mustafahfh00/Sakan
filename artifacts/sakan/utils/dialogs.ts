@@ -1,7 +1,10 @@
 import { Alert, Platform } from 'react-native';
 
+// Pop-up messages that work on BOTH the phone and the web version.
 // React Native Web doesn't implement Alert.alert, so use the browser's dialogs there.
 
+// "Are you sure?" pop-up with Cancel / Confirm. onConfirm runs only if the user confirms.
+// Example: before deleting a listing or blocking someone.
 export function confirmAction(options: {
   title: string;
   message: string;
@@ -20,6 +23,7 @@ export function confirmAction(options: {
   ]);
 }
 
+// A simple message with an OK button (e.g. "Report sent").
 export function notify(message: string) {
   if (Platform.OS === 'web') {
     globalThis.alert?.(message);

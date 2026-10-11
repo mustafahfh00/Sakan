@@ -1,8 +1,15 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 
+/**
+ * "Chips": rows of small rounded buttons to choose from.
+ *   ChipSelect      → choose ONE   (e.g. Furnished: yes / partial / no)
+ *   ChipMultiSelect → choose MANY  (e.g. Amenities: AC, heating, kitchen...)
+ */
+
 export type ChipOption<T> = { value: T; label: string };
 
+// One chip (highlighted when selected).
 function Chip({
   label,
   selected,

@@ -14,6 +14,10 @@ type Props = {
   showStatus?: boolean;
 };
 
+/**
+ * ONE LISTING CARD in a list: cover photo, title, rent, neighborhood, distance to the
+ * university, rooms, and a "maybe outdated" badge if not confirmed for 30+ days. Tap → details.
+ */
 function ListingCardInner({ listing, onPress, showStatus = false }: Props) {
   const { t } = useTranslation();
   const colors = useColors();
@@ -98,6 +102,7 @@ function Meta({ icon, text, strong = false }: { icon: React.ComponentProps<typeo
   );
 }
 
+// memo = don't re-draw a card if its listing didn't change (keeps long lists smooth).
 export const ListingCard = memo(ListingCardInner);
 
 const styles = StyleSheet.create({

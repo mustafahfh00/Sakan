@@ -18,6 +18,11 @@ import { useColors } from '@/hooks/useColors';
 import { useOpenChat } from '@/hooks/useOpenChat';
 import { getErrorMessage } from '@/utils/errors';
 
+/**
+ * ROOMMATE DETAILS SCREEN (/roommates/<userId>): another student's roommate profile,
+ * our compatibility score, the reasons (what fits ✓ and what clashes ✗), a side-by-side
+ * comparison of habits, and a "Message" button.
+ */
 export default function RoommateDetailScreen() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const { t } = useTranslation();
@@ -131,6 +136,7 @@ export default function RoommateDetailScreen() {
   );
 }
 
+// Table "You vs Them" for each habit (sleep, cleanliness, smoking...).
 function Comparison({ me, them }: { me?: RoommateProfile; them: RoommateProfile }) {
   const { t } = useTranslation();
   const colors = useColors();
@@ -165,6 +171,7 @@ function Comparison({ me, them }: { me?: RoommateProfile; them: RoommateProfile 
   );
 }
 
+// Small layout pieces: titled section, a reason line (✓/✗), one fact with an icon.
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   const colors = useColors();
   return (

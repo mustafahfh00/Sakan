@@ -19,6 +19,10 @@ export type ListingFilters = Pick<
   'type' | 'minRent' | 'maxRent' | 'currency' | 'minBedrooms' | 'furnished' | 'forGender' | 'neighborhoodId' | 'maxDistanceKm' | 'sort'
 >;
 
+// THE FILTERS PANEL that slides up on the Listings tab: type, price range, bedrooms, furnished,
+// neighborhood, "only places open to me", distance, sort order. "Apply" sends them back to the tab.
+
+// No filters, newest first.
 export const DEFAULT_FILTERS: ListingFilters = { sort: 'newest' };
 
 /** How many filters differ from the defaults (sort doesn't count). */
@@ -36,6 +40,7 @@ type Props = {
   onClose: () => void;
 };
 
+// "350,000" → 350000; empty → no limit.
 function parseAmount(text: string): number | undefined {
   const digits = text.replace(/[^0-9]/g, '');
   return digits ? Number(digits) : undefined;

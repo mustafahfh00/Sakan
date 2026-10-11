@@ -10,6 +10,14 @@ import { ListingCard } from '@/components/ListingCard';
 import { useColors } from '@/hooks/useColors';
 import { getErrorMessage } from '@/utils/errors';
 
+/**
+ * AI ASSISTANT TAB: the student types what they want in their own words
+ * ("furnished room near AUIS"), and the assistant answers with a sentence + matching listings.
+ * The conversation is shown like a chat (question → answer). The work is done by the server:
+ * POST /api/assistant/search (api-server/app/routers/assistant.py).
+ */
+
+// One question + its answer (or error) in the conversation.
 type Exchange = { id: number; question: string; reply?: AssistantReply; error?: string };
 
 export default function AssistantTab() {
@@ -22,6 +30,7 @@ export default function AssistantTab() {
   const scroll = useRef<ScrollView>(null);
   const examples = t('assistant.examples', { returnObjects: true }) as string[];
 
+  // Send a question: show it immediately, call the server, then put the answer (or error) under it.
   const submit = async (question: string) => {
     const message = question.trim();
     if (message.length < 2 || ask.isPending) return;

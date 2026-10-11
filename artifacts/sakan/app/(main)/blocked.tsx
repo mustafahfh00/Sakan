@@ -5,6 +5,7 @@ import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from '
 import { getGetBlockedUsersQueryKey, useGetBlockedUsers, useUnblockUser } from '@workspace/api-client-react';
 import { useColors } from '@/hooks/useColors';
 
+/** BLOCKED USERS SCREEN: people I blocked (GET /api/blocks), each with an "Unblock" button. */
 export default function BlockedScreen() {
   const { t } = useTranslation();
   const colors = useColors();

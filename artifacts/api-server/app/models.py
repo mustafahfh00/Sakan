@@ -1,4 +1,16 @@
-"""Database tables.
+"""Database tables: each class below = one table in PostgreSQL (17 tables).
+
+How to read a class:
+    class Listing(Base):                       → the table
+        __tablename__ = "listings"             → its name in the database
+        title: Mapped[str] = mapped_column(...) → one column
+- nullable=False      → the column is required
+- ForeignKey("users.id") → links to another table (e.g. a listing belongs to a user)
+- ondelete="CASCADE"  → if the linked row is deleted, delete this row too
+- Index(...)          → makes searching on those columns fast
+
+This is SQLAlchemy (the "ORM"): we write Python classes instead of raw SQL.
+The real tables are created by the migrations in migrations/versions/.
 
 Constraint and index names match the original Drizzle migration exactly, so a
 database created by Drizzle and one created by Alembic are identical.
@@ -27,6 +39,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, ENUM, JSONB, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+# Naming rules for keys and indexes, so every database gets the same names.
 metadata = MetaData(
     naming_convention={
         "pk": "%(table_name)s_pkey",
@@ -38,16 +51,19 @@ metadata = MetaData(
 )
 
 
+# Parent class of every table below.
 class Base(DeclarativeBase):
     metadata = metadata
 
 
+# Creates an "enum" type: a column that only accepts a fixed list of values.
 def pg_enum(name: str, *values: str) -> ENUM:
     # Types are created explicitly in the migration, not implicitly with each table.
     return ENUM(*values, name=name, create_type=False)
 
 
 # ---------------------------------------------------------------- enums
+# The allowed values for "choice" columns. e.g. a user's role can ONLY be student, owner or admin.
 user_role = pg_enum("user_role", "student", "owner", "admin")
 gender = pg_enum("gender", "male", "female")
 language = pg_enum("language", "en", "ckb", "ar")
@@ -97,24 +113,29 @@ ALL_ENUMS = [
 ]
 
 # ---------------------------------------------------------------- column helpers
+# Small shortcuts so the tables below are shorter to write.
 NOW = text("now()")
 RANDOM_UUID = text("gen_random_uuid()")
 EMPTY_TEXT_ARRAY = text("'{}'::text[]")
 EMPTY_INT_ARRAY = text("'{}'::integer[]")
 
 
+# An id column filled automatically with a random unique id (UUID), e.g. "d69a723e-1aca-...".
 def uuid_pk() -> Mapped[uuid.UUID]:
     return mapped_column(UUID(as_uuid=True), primary_key=True, server_default=RANDOM_UUID)
 
 
+# A date+time column filled automatically with "now" when the row is created.
 def timestamp_now() -> Mapped[dt.datetime]:
     return mapped_column(DateTime(timezone=True), nullable=False, server_default=NOW)
 
 
+# A latitude or longitude (map position) with 7 decimals (~1 cm precision).
 def coordinate(nullable: bool = False) -> Mapped[Any]:
     return mapped_column(Numeric(10, 7, asdecimal=False), nullable=nullable)
 
 
+# A column that points to a user (foreign key to users.id).
 def user_fk(column: str, ondelete: str = "CASCADE", nullable: bool = False) -> Mapped[Any]:
     return mapped_column(
         column,
@@ -124,6 +145,7 @@ def user_fk(column: str, ondelete: str = "CASCADE", nullable: bool = False) -> M
     )
 
 
+# A column that points to a listing (foreign key to listings.id).
 def listing_fk(column: str, ondelete: str, nullable: bool) -> Mapped[Any]:
     return mapped_column(
         column,
@@ -134,6 +156,8 @@ def listing_fk(column: str, ondelete: str, nullable: bool) -> Mapped[Any]:
 
 
 # ---------------------------------------------------------------- places
+# Universities in Sulaimani (AUIS, UoS, ...), names in English / Kurdish (ckb) / Arabic,
+# plus their map position (used to calculate "distance to university").
 class University(Base):
     __tablename__ = "universities"
 
@@ -146,6 +170,7 @@ class University(Base):
     lng: Mapped[float] = coordinate()
 
 
+# Areas of Sulaimani (Bakrajo, Salim Street, ...), in 3 languages, with the area's centre point.
 class Neighborhood(Base):
     __tablename__ = "neighborhoods"
 
@@ -158,11 +183,12 @@ class Neighborhood(Base):
 
 
 # ---------------------------------------------------------------- users
+# Every account: students, owners and admins. Note: we store password_hash, NEVER the password.
 class User(Base):
     __tablename__ = "users"
 
     id: Mapped[uuid.UUID] = uuid_pk()
-    role: Mapped[str] = mapped_column(user_role, nullable=False)
+    role: Mapped[str] = mapped_column(user_role, nullable=False)  # student / owner / admin
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
     email: Mapped[str] = mapped_column(String(320), nullable=False, unique=True)
     phone: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -176,12 +202,13 @@ class User(Base):
     bio: Mapped[str | None] = mapped_column(String(500))
     language: Mapped[str] = mapped_column(language, nullable=False, server_default=text("'en'"))
     expo_push_token: Mapped[str | None] = mapped_column(String(512))
-    is_banned: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    is_banned: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))  # set by an admin
     created_at: Mapped[dt.datetime] = timestamp_now()
     updated_at: Mapped[dt.datetime] = timestamp_now()
 
 
 # ---------------------------------------------------------------- listings
+# A housing ad: apartment, private room or shared room, with rent, rooms, location, etc.
 class Listing(Base):
     __tablename__ = "listings"
     __table_args__ = (
@@ -224,12 +251,14 @@ class Listing(Base):
     )
     available_from: Mapped[dt.date] = mapped_column(Date, nullable=False)
     status: Mapped[str] = mapped_column(listing_status, nullable=False, server_default=text("'active'"))
+    # Last time the owner pressed "still available". Older than 30 days → shown as "maybe outdated".
     last_confirmed_at: Mapped[dt.datetime] = timestamp_now()
     view_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     created_at: Mapped[dt.datetime] = timestamp_now()
     updated_at: Mapped[dt.datetime] = timestamp_now()
 
 
+# Which photos belong to which listing, and in which order (sort_order).
 class ListingPhoto(Base):
     __tablename__ = "listing_photos"
     __table_args__ = (Index("listing_photos_listing_id_idx", "listing_id", "sort_order"),)
@@ -258,6 +287,7 @@ class UploadedPhoto(Base):
     created_at: Mapped[dt.datetime] = timestamp_now()
 
 
+# Saved listings ("favourites"). The table exists, but no screen uses it yet (planned).
 class Favorite(Base):
     __tablename__ = "favorites"
     __table_args__ = (
@@ -270,6 +300,8 @@ class Favorite(Base):
 
 
 # ---------------------------------------------------------------- roommates
+# A student's roommate profile: budget, habits (sleep, cleanliness 1-5, smoking...), interests.
+# matching.py compares two of these to calculate the compatibility score.
 class RoommateProfile(Base):
     __tablename__ = "roommate_profiles"
     __table_args__ = (
@@ -310,6 +342,7 @@ class RoommateProfile(Base):
 
 
 # ---------------------------------------------------------------- messaging
+# One chat between two people, optionally about a listing.
 class Conversation(Base):
     __tablename__ = "conversations"
 
@@ -319,6 +352,7 @@ class Conversation(Base):
     last_message_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+# Who is in each chat. last_read_at is used to count unread messages.
 class ConversationParticipant(Base):
     __tablename__ = "conversation_participants"
     __table_args__ = (
@@ -335,6 +369,7 @@ class ConversationParticipant(Base):
     last_read_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+# One message in a chat (max 2000 characters).
 class Message(Base):
     __tablename__ = "messages"
     __table_args__ = (Index("messages_conversation_created_idx", "conversation_id", "created_at"),)
@@ -352,6 +387,7 @@ class Message(Base):
     created_at: Mapped[dt.datetime] = timestamp_now()
 
 
+# "blocker_id blocked blocked_id": the blocked person can no longer message them.
 class Block(Base):
     __tablename__ = "blocks"
     __table_args__ = (
@@ -363,6 +399,7 @@ class Block(Base):
     created_at: Mapped[dt.datetime] = timestamp_now()
 
 
+# For a future "forgot password" feature. The table exists, but no screen uses it yet.
 class PasswordReset(Base):
     __tablename__ = "password_resets"
 
@@ -374,6 +411,8 @@ class PasswordReset(Base):
 
 
 # ---------------------------------------------------------------- moderation
+# A user reports a listing, a person or a message (e.g. "fake / scam"). Admins review it.
+# status: open → resolved (action taken) or dismissed (nothing wrong).
 class Report(Base):
     __tablename__ = "reports"
     __table_args__ = (
@@ -393,6 +432,7 @@ class Report(Base):
     resolved_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+# A log of every admin decision (who did what, to what, when) — for accountability.
 class AdminAction(Base):
     __tablename__ = "admin_actions"
 
@@ -405,6 +445,7 @@ class AdminAction(Base):
     created_at: Mapped[dt.datetime] = timestamp_now()
 
 
+# App feedback from users: a 1-5 star rating + text.
 class Feedback(Base):
     __tablename__ = "feedback"
     __table_args__ = (CheckConstraint("rating BETWEEN 1 AND 5", name="feedback_rating_range_check"),)
@@ -416,6 +457,7 @@ class Feedback(Base):
     created_at: Mapped[dt.datetime] = timestamp_now()
 
 
+# A log of every AI assistant question: what was asked, which filters it found, how many results.
 class AiQuery(Base):
     __tablename__ = "ai_queries"
 

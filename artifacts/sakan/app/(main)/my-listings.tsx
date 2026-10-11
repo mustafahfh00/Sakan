@@ -10,6 +10,7 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { useColors } from '@/hooks/useColors';
 import { getErrorMessage } from '@/utils/errors';
 
+/** MY LISTINGS SCREEN: the listings I posted (GET /api/me/listings) + a button to post a new one. */
 export default function MyListingsScreen() {
   const { t } = useTranslation();
   const colors = useColors();

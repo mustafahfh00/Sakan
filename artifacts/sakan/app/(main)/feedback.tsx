@@ -11,6 +11,7 @@ import { useColors } from '@/hooks/useColors';
 import { notify } from '@/utils/dialogs';
 import { getErrorMessage } from '@/utils/errors';
 
+/** FEEDBACK SCREEN: rate the app 1-5 stars + write what to improve → POST /api/feedback. */
 export default function FeedbackScreen() {
   const { t } = useTranslation();
   const colors = useColors();
@@ -19,6 +20,7 @@ export default function FeedbackScreen() {
   const [error, setError] = useState<string | null>(null);
   const send = useSendFeedback();
 
+  // SEND button: send the rating + text, then thank the user and go back.
   const submit = async () => {
     setError(null);
     try {

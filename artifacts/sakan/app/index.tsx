@@ -3,6 +3,10 @@ import { ActivityIndicator, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
 
+/**
+ * The first screen the app opens: a "traffic cop".
+ * Logged in → go to the tabs (Home). Not logged in → go to the login screen.
+ */
 export default function IndexScreen() {
   const { isReady, token } = useAuth();
   const colors = useColors();

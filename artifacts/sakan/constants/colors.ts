@@ -1,4 +1,7 @@
 /**
+ * THE APP'S COLOUR PALETTE: navy blue (primary), sand background, gold accent, red for danger.
+ * Screens read these through useColors() (hooks/useColors.ts).
+ *
  * Semantic design tokens for the mobile app.
  *
  * These tokens mirror the naming conventions used in web artifacts (index.css)

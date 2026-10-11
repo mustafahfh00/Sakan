@@ -3,7 +3,10 @@ import { ActivityIndicator, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
 
-/** Signed-in screens outside the tab bar (listing details, forms, ...), with a back header. */
+/**
+ * Signed-in screens outside the tab bar (listing details, forms, ...), with a back header.
+ * Protection: if you are NOT logged in, it sends you to the login screen.
+ */
 export default function MainLayout() {
   const { isReady, token } = useAuth();
   const colors = useColors();

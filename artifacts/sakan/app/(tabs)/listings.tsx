@@ -35,8 +35,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { getErrorMessage } from '@/utils/errors';
 
-const PAGE_SIZE = 20;
+/**
+ * LISTINGS TAB (search): a search box, a filters button, and the results as a LIST or on a MAP.
+ * Results load 20 at a time; scrolling to the bottom loads the next page ("infinite scroll").
+ */
 
+const PAGE_SIZE = 20; // listings per page
+
+// "Debounce": wait until the user stops typing for 400 ms before searching,
+// instead of sending a request for every letter.
 function useDebounced<T>(value: T, delayMs: number): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() => {
@@ -57,6 +64,7 @@ export default function ListingsTab() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const activeFilters = countActiveFilters(filters);
 
+  // The search parameters sent to GET /api/listings (filters + typed text + my university).
   const params = useMemo<SearchListingsParams>(
     () => ({
       ...filters,
@@ -68,6 +76,8 @@ export default function ListingsTab() {
     [filters, query, user?.universityId],
   );
 
+  // Infinite query: loads page 1, then the next page (offset + 20) when the user scrolls down,
+  // until all `total` results are loaded.
   const search = useInfiniteQuery({
     queryKey: [...getSearchListingsQueryKey(params), 'infinite'],
     queryFn: ({ pageParam }) => searchListings({ ...params, offset: pageParam }),
@@ -81,6 +91,7 @@ export default function ListingsTab() {
   const [mapMode, setMapMode] = useState(false);
   const universities = useGetUniversities({ query: { queryKey: getGetUniversitiesQueryKey(), staleTime: 60 * 60_000 } });
   const university = universities.data?.find((u) => u.id === user?.universityId);
+  // Map pins: one per listing (or a shaded area if approximate) + one for my university.
   const markers = useMemo<MapMarker[]>(
     () => [
       ...items.map((item) => ({
@@ -91,6 +102,7 @@ export default function ListingsTab() {
     ],
     [items, university, t],
   );
+  // Tapping a listing pin opens that listing.
   const onMarkerPress = useCallback((id: string) => id !== 'university' && openListing(id), [openListing]);
 
   const renderItem = useCallback(

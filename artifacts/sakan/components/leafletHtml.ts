@@ -1,3 +1,4 @@
+// One thing to show on the map: a listing (pin or shaded area) or a university.
 export type MapMarker = {
   id: string;
   lat: number;

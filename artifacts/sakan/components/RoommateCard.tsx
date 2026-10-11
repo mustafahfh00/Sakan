@@ -5,14 +5,17 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { RoommateMatch } from '@workspace/api-client-react';
 import { useColors } from '@/hooks/useColors';
 
+// "Lana Hassan" → "LH" (for the round avatar).
 export function initials(name: string): string {
   return name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('');
 }
 
+// Colour of the score: 75%+ navy (great match), 50-74% gold (OK), below 50% grey.
 export function scoreColor(score: number, colors: ReturnType<typeof useColors>): string {
   return score >= 75 ? colors.primary : score >= 50 ? colors.accent : colors.mutedForeground;
 }
 
+// ONE ROOMMATE CARD in the Roommates tab: name, university, budget, score %, top reasons.
 function RoommateCardInner({ match, onPress }: { match: RoommateMatch; onPress: (userId: string) => void }) {
   const { t } = useTranslation();
   const colors = useColors();

@@ -20,6 +20,11 @@ import { useColors } from '@/hooks/useColors';
 import { getErrorMessage } from '@/utils/errors';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+/**
+ * LOGIN SCREEN: email + password.
+ * The form is checked first in the app (loginSchema), then sent to the server.
+ * Success → go to the tabs. Failure → show the server's message (e.g. "Email or password is incorrect.").
+ */
 export default function LoginScreen() {
   const { t } = useTranslation();
   const colors = useColors();
@@ -27,11 +32,13 @@ export default function LoginScreen() {
   const { login } = useAuth();
   const [showPassword, setShowPassword] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  // react-hook-form manages the inputs; zodResolver checks them with loginSchema (lib/api-zod/src/auth.ts).
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
   });
 
+  // "Sign in" button: only runs if the form is valid. Calls login() from AuthContext.
   const submit = form.handleSubmit(async (values) => {
     setServerError(null);
     try {

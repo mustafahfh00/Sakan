@@ -12,6 +12,14 @@ import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/contexts/AuthContext';
 import { getGetUnreadCountQueryKey, useGetUnreadCount } from '@workspace/api-client-react';
 
+/**
+ * THE BOTTOM TAB BAR: Home · Roommates · Assistant · Chat · Profile.
+ * Each tab is a file in this folder (index.tsx = Home, roommates.tsx, ...).
+ * Two versions: NativeTabLayout (newest iPhones, "liquid glass" style) and ClassicTabLayout
+ * (Android, web and older iPhones). TabLayout at the bottom picks one.
+ */
+
+// iPhone native tab bar.
 function NativeTabLayout() {
   const { t } = useTranslation();
   return (
@@ -41,6 +49,8 @@ function NativeTabLayout() {
   );
 }
 
+// Standard tab bar (Android / web). Shows a red badge on Chat with the unread message count,
+// asking the server every 30 seconds.
 function ClassicTabLayout() {
   const { t } = useTranslation();
   const colors = useColors();
@@ -139,6 +149,7 @@ function ClassicTabLayout() {
   );
 }
 
+// Protection: not logged in → login screen. Then choose which tab bar to show.
 export default function TabLayout() {
   const { isReady, token } = useAuth();
   const colors = useColors();

@@ -1,6 +1,7 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 
+/** The Sakan logo + name (+ optional subtitle), shown at the top of the login/register screens. */
 export function BrandHeader({ subtitle }: { subtitle?: string }) {
   const colors = useColors();
   return (

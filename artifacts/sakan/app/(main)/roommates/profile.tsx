@@ -28,6 +28,13 @@ import { useColors } from '@/hooks/useColors';
 import { confirmAction } from '@/utils/dialogs';
 import { getErrorMessage } from '@/utils/errors';
 
+/**
+ * MY ROOMMATE PROFILE SCREEN: create or edit my roommate profile — situation (have a place /
+ * need a place), budget, preferred areas, move-in date, habits, interests, bio — or delete it.
+ * Saved with PUT /api/me/roommate-profile. The Roommates tab compares this with other students.
+ */
+
+// The choices for each habit (shown as chips; must match the server's allowed values).
 const SLEEP = ['early', 'late', 'flexible'] as const;
 const SMOKING = ['no', 'outside', 'yes'] as const;
 const GUESTS = ['rarely', 'sometimes', 'often'] as const;
@@ -36,6 +43,8 @@ const COOKING = ['often', 'sometimes', 'rarely'] as const;
 const PETS = ['no', 'ok'] as const;
 
 // Mirrors RoommateProfileInput on the server (artifacts/api-server/app/schemas.py).
+// The form's rules (Zod), e.g. max budget ≥ min budget, bio 10-500 characters.
+// `t` gives the error messages in the app's language.
 function makeSchema(t: TFunction) {
   const amount = z.string().trim().refine((v) => /^\d+$/.test(v) && Number(v) <= 100_000_000, {
     message: t('listings.validation.numberRange', { min: 0, max: '100,000,000' }),
@@ -72,6 +81,7 @@ function makeSchema(t: TFunction) {
 
 type FormValues = z.infer<ReturnType<typeof makeSchema>>;
 
+// Starting values: my saved profile if I have one, otherwise sensible defaults.
 function defaults(profile?: RoommateProfile): FormValues {
   return {
     situation: profile?.situation ?? 'need_place',
@@ -94,6 +104,7 @@ function defaults(profile?: RoommateProfile): FormValues {
   };
 }
 
+// Loads my profile first (404 = I don't have one yet → empty form), then shows ProfileForm.
 export default function RoommateProfileScreen() {
   const { t } = useTranslation();
   const colors = useColors();
@@ -114,6 +125,7 @@ export default function RoommateProfileScreen() {
   );
 }
 
+// The form itself.
 function ProfileForm({ profile }: { profile?: RoommateProfile }) {
   const { t } = useTranslation();
   const colors = useColors();
@@ -136,6 +148,7 @@ function ProfileForm({ profile }: { profile?: RoommateProfile }) {
       },
     });
 
+  // SAVE button: check the form, send it to the server, refresh the roommate screens.
   const submit = form.handleSubmit(async (values) => {
     setServerError(null);
     try {
@@ -319,6 +332,7 @@ function ProfileForm({ profile }: { profile?: RoommateProfile }) {
 
 type ChipField = 'situation' | 'roommatesWanted' | 'sleepSchedule' | 'cleanliness' | 'smoking' | 'guests' | 'studyNoise' | 'cooking' | 'pets';
 
+// Form helpers: a row of choice chips, a number input, and a titled group of fields.
 function Chips<K extends ChipField>({ control, name, options }: {
   control: Control<FormValues>;
   name: K;

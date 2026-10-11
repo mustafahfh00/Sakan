@@ -1,3 +1,14 @@
+"""Roommate finder endpoints.
+
+    GET    /api/me/roommate-profile → my roommate profile
+    PUT    /api/me/roommate-profile → create or update it (students only)
+    DELETE /api/me/roommate-profile → delete it
+    GET    /api/roommates           → compatible students, best match first (Roommates tab)
+    GET    /api/roommates/{userId}  → one student + how well we match
+
+The score itself is calculated in app/matching.py.
+"""
+
 import uuid
 from typing import Annotated, Any
 
@@ -25,6 +36,7 @@ router = APIRouter(tags=["roommates"])
 PROFILE_REQUIRED = ApiError(400, "ROOMMATE_PROFILE_REQUIRED", "Create your roommate profile first.")
 NOT_FOUND = ApiError(404, "ROOMMATE_NOT_FOUND", "This roommate profile is not available.")
 
+# API field name -> roommate_profiles table column
 COLUMNS = {
     "isActive": "is_active",
     "situation": "situation",
@@ -45,6 +57,7 @@ COLUMNS = {
     "linkedListingId": "linked_listing_id",
 }
 
+# Base SQL query: roommate profiles + the person's name, gender and university.
 _people = (
     select(m.RoommateProfile, m.User.id.label("u_id"), m.User.full_name, m.User.gender, m.User.university_id,
            m.User.avatar_url, m.University.name_en.label("university_name"))
@@ -53,6 +66,7 @@ _people = (
 )
 
 
+# Loads the names of the given neighborhood ids (to show "preferred areas" with names).
 async def _neighborhood_refs(session: SessionDep, ids: set[int]) -> dict[int, NeighborhoodRef]:
     if not ids:
         return {}
@@ -65,6 +79,7 @@ async def _neighborhood_refs(session: SessionDep, ids: set[int]) -> dict[int, Ne
     return {r.id: NeighborhoodRef(id=r.id, nameEn=r.name_en, nameCkb=r.name_ckb, nameAr=r.name_ar) for r in rows}
 
 
+# Converts a database row into the RoommateProfile answer the app expects.
 def _profile_out(profile: m.RoommateProfile, refs: dict[int, NeighborhoodRef]) -> RoommateProfile:
     return RoommateProfile(
         isActive=profile.is_active,
@@ -88,6 +103,7 @@ def _profile_out(profile: m.RoommateProfile, refs: dict[int, NeighborhoodRef]) -
     )
 
 
+# Compares ME with one other student (matching.compatibility) and builds the result card.
 def _match_out(me: m.RoommateProfile, my_university: int | None, row: Any, refs: dict[int, NeighborhoodRef]) -> RoommateMatch:
     other: m.RoommateProfile = row.RoommateProfile
     result = compatibility(me, other, same_university=my_university is not None and my_university == row.university_id)
@@ -104,6 +120,7 @@ def _match_out(me: m.RoommateProfile, my_university: int | None, row: Any, refs:
     )
 
 
+# SQL condition: hide people I blocked AND people who blocked me.
 def _not_blocked(viewer_id: uuid.UUID):  # type: ignore[no-untyped-def]
     """Neither user has blocked the other."""
     return ~exists().where(
@@ -114,10 +131,12 @@ def _not_blocked(viewer_id: uuid.UUID):  # type: ignore[no-untyped-def]
     )
 
 
+# My own roommate profile, or None if I haven't made one.
 async def _my_profile(session: SessionDep, user_id: uuid.UUID) -> m.RoommateProfile | None:
     return await session.get(m.RoommateProfile, user_id, populate_existing=True)
 
 
+# GET MY ROOMMATE PROFILE (404 if I haven't created one — the app then shows "create profile").
 @router.get(
     "/me/roommate-profile",
     operation_id="getMyRoommateProfile",
@@ -132,6 +151,8 @@ async def get_my_roommate_profile(user_id: CurrentUserId, session: SessionDep) -
     return _profile_out(profile, await _neighborhood_refs(session, set(profile.preferred_neighborhood_ids)))
 
 
+# SAVE MY ROOMMATE PROFILE: students only. Checks the neighborhoods exist and that a linked
+# listing is really mine. Then "upsert": INSERT if new, UPDATE if it already exists.
 @router.put(
     "/me/roommate-profile",
     operation_id="saveMyRoommateProfile",
@@ -164,6 +185,7 @@ async def save_my_roommate_profile(body: RoommateProfileInput, user_id: CurrentU
     return _profile_out(profile, await _neighborhood_refs(session, set(profile.preferred_neighborhood_ids)))
 
 
+# DELETE MY ROOMMATE PROFILE (I disappear from the roommate search).
 @router.delete(
     "/me/roommate-profile",
     operation_id="deleteMyRoommateProfile",
@@ -179,6 +201,11 @@ async def delete_my_roommate_profile(user_id: CurrentUserId, session: SessionDep
     return Response(status_code=204)
 
 
+# SEARCH ROOMMATES (Roommates tab):
+#  1) I need a roommate profile first (to compare with).
+#  2) Find active profiles of other students: same gender, not banned, not blocked.
+#  3) Calculate the compatibility score with each one.
+#  4) Sort best match first, and return one page.
 @router.get(
     "/roommates",
     operation_id="searchRoommates",
@@ -222,6 +249,7 @@ async def search_roommates(
     )
 
 
+# ONE ROOMMATE'S PAGE: their profile + our score and reasons (same rules as the search).
 @router.get(
     "/roommates/{userId}",
     operation_id="getRoommate",

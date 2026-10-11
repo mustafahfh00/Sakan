@@ -2,6 +2,8 @@ import { useColorScheme } from 'react-native';
 import colors from '@/constants/colors';
 
 /**
+ * Returns the app's colours, e.g.  const colors = useColors();  colors.primary → '#163B60'.
+ *
  * Returns the design tokens for the current color scheme.
  *
  * The returned object contains all color tokens for the active palette

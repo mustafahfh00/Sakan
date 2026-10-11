@@ -1,3 +1,17 @@
+"""In-app chat (messaging) and blocking.
+
+    GET  /api/conversations                     → my chats (Chat tab), most recent first
+    POST /api/conversations                     → open a chat with someone (or reuse the existing one)
+    GET  /api/conversations/{id}                → one chat's header info
+    GET  /api/conversations/{id}/messages       → messages, newest first (pages of 50)
+    POST /api/conversations/{id}/messages       → send a message
+    POST /api/conversations/{id}/read           → mark the chat as read
+    GET  /api/me/unread-count                   → number for the red badge on the Chat tab
+    GET/POST/DELETE /api/blocks                 → list / block / unblock people
+
+Not "real-time": the app asks for new messages every 4 seconds (polling).
+"""
+
 import datetime as dt
 import uuid
 from typing import Annotated
@@ -30,6 +44,7 @@ CONVERSATION_NOT_FOUND = ApiError(404, "CONVERSATION_NOT_FOUND", "This conversat
 BLOCKED = ApiError(403, "BLOCKED", "You can't message this person.")
 
 
+# Has A blocked B? Has B blocked A? (also used by other routers)
 async def blocked_between(session: SessionDep, a: uuid.UUID, b: uuid.UUID) -> tuple[bool, bool]:
     """(a blocked b, b blocked a)."""
     rows = (
@@ -45,6 +60,8 @@ async def blocked_between(session: SessionDep, a: uuid.UUID, b: uuid.UUID) -> tu
     return a in rows, b in rows
 
 
+# Security: makes sure I am IN this chat (else 404, so nobody can read other people's chats),
+# and returns the other person's id.
 async def _other_participant(session: SessionDep, conversation_id: uuid.UUID, me: uuid.UUID) -> uuid.UUID:
     """The other member of a conversation I belong to (404 if I'm not in it)."""
     members = (
@@ -58,6 +75,7 @@ async def _other_participant(session: SessionDep, conversation_id: uuid.UUID, me
     return others[0] if others else me
 
 
+# Loads name + role (+ banned or not) for several users at once.
 async def _user_refs(session: SessionDep, ids: set[uuid.UUID]) -> dict[uuid.UUID, tuple[UserRef, bool]]:
     rows = (
         await session.execute(select(m.User.id, m.User.full_name, m.User.role, m.User.is_banned).where(m.User.id.in_(ids)))
@@ -65,6 +83,7 @@ async def _user_refs(session: SessionDep, ids: set[uuid.UUID]) -> dict[uuid.UUID
     return {r.id: (UserRef(id=r.id, fullName=r.full_name, role=r.role), r.is_banned) for r in rows}
 
 
+# Converts a message row to the answer shape. isMine=True → the app shows it on the right side.
 def _message_out(row: m.Message, me: uuid.UUID, refs: dict) -> Message:  # type: ignore[type-arg]
     return Message(
         id=row.id,
@@ -77,8 +96,12 @@ def _message_out(row: m.Message, me: uuid.UUID, refs: dict) -> Message:  # type:
     )
 
 
+# Builds my chat list (or just one chat if `only` is given). For each chat it collects:
+# the other person, the listing it's about, the last message, how many messages are unread,
+# and whether messaging is allowed (not blocked / not banned). Most recent chat first.
 async def _conversations(session: SessionDep, me: uuid.UUID, only: uuid.UUID | None = None) -> list[Conversation]:
-    mine = select(m.ConversationParticipant.conversation_id).where(m.ConversationParticipant.user_id == me)
+    # The chats I am in.
+    mine =select(m.ConversationParticipant.conversation_id).where(m.ConversationParticipant.user_id == me)
     if only is not None:
         mine = mine.where(m.ConversationParticipant.conversation_id == only)
     rows = (
@@ -104,6 +127,7 @@ async def _conversations(session: SessionDep, me: uuid.UUID, only: uuid.UUID | N
             )
         ).scalars()
     }
+    # Unread = messages from the other person that arrived after I last read the chat.
     my_part = m.ConversationParticipant
     unread = dict(
         (
@@ -125,6 +149,7 @@ async def _conversations(session: SessionDep, me: uuid.UUID, only: uuid.UUID | N
         {row.Conversation.listing_id for row in rows if row.Conversation.listing_id}
         | {msg.shared_listing_id for msg in last.values() if msg.shared_listing_id},
     )
+    # Who I blocked, and who blocked me.
     my_blocks = set(
         (await session.execute(select(m.Block.blocked_id).where(m.Block.blocker_id == me))).scalars().all()
     )
@@ -154,6 +179,7 @@ async def _conversations(session: SessionDep, me: uuid.UUID, only: uuid.UUID | N
     return result
 
 
+# MY CHATS (Chat tab; the app refreshes this every 10 seconds).
 @router.get("/conversations", operation_id="getConversations", summary="Your conversations, most recent first",
             responses=error_responses(401))
 async def get_conversations(user_id: CurrentUserId, session: SessionDep) -> list[Conversation]:
@@ -161,6 +187,8 @@ async def get_conversations(user_id: CurrentUserId, session: SessionDep) -> list
     return await _conversations(session, viewer.id)
 
 
+# START A CHAT ("Message owner" button). Rules: not with yourself, not with banned or blocked
+# people. If we already have a chat, reuse it (one chat per pair of people).
 @router.post("/conversations", operation_id="startConversation", summary="Open (or reuse) a chat with someone",
              responses=error_responses(400, 401, 403, 404))
 async def start_conversation(body: StartConversation, user_id: CurrentUserId, session: SessionDep) -> Conversation:
@@ -186,6 +214,7 @@ async def start_conversation(body: StartConversation, user_id: CurrentUserId, se
         .having(func.count(func.distinct(part.user_id)) == 2)
         .limit(1)
     )
+    # No chat yet → create it and add both people as participants.
     if existing is None:
         existing = uuid.uuid4()
         session.add(m.Conversation(id=existing, listing_id=body.listingId))
@@ -199,6 +228,7 @@ async def start_conversation(body: StartConversation, user_id: CurrentUserId, se
     return (await _conversations(session, viewer.id, only=existing))[0]
 
 
+# ONE CHAT's info (the chat screen's header). 404 if I'm not in it.
 @router.get("/conversations/{conversationId}", operation_id="getConversation", summary="One conversation",
             responses=error_responses(401, 404))
 async def get_conversation(conversationId: uuid.UUID, user_id: CurrentUserId, session: SessionDep) -> Conversation:
@@ -209,6 +239,8 @@ async def get_conversation(conversationId: uuid.UUID, user_id: CurrentUserId, se
     return found[0]
 
 
+# MESSAGES of a chat, newest first, 50 at a time. To load older ones the app sends
+# `before=<date of the oldest message it has>`. We fetch 1 extra to know if there are more (hasMore).
 @router.get("/conversations/{conversationId}/messages", operation_id="getMessages",
             summary="Messages, newest first; pass `before` to load older ones", responses=error_responses(401, 404))
 async def get_messages(
@@ -225,6 +257,8 @@ async def get_messages(
     return MessagePage(items=[_message_out(row, viewer.id, refs) for row in page], hasMore=len(rows) > params.limit)
 
 
+# SEND A MESSAGE: I must be in the chat, and nobody is blocked/banned. Saves the message,
+# updates the chat's "last message" time, and marks the chat as read for me.
 @router.post("/conversations/{conversationId}/messages", operation_id="sendMessage", summary="Send a message",
              status_code=201, responses=error_responses(400, 401, 403, 404))
 async def send_message(conversationId: uuid.UUID, body: SendMessage, user_id: CurrentUserId, session: SessionDep) -> Message:
@@ -258,6 +292,7 @@ async def send_message(conversationId: uuid.UUID, body: SendMessage, user_id: Cu
     return _message_out(message, viewer.id, refs)
 
 
+# MARK AS READ: called when I open a chat (sets my last_read_at = now, so unread becomes 0).
 @router.post("/conversations/{conversationId}/read", operation_id="markConversationRead",
              summary="Mark everything in a conversation as read", status_code=204, response_class=Response,
              responses=error_responses(401, 404))
@@ -273,6 +308,7 @@ async def mark_read(conversationId: uuid.UUID, user_id: CurrentUserId, session: 
     return Response(status_code=204)
 
 
+# UNREAD COUNT across all my chats (the red badge on the Chat tab; refreshed every 30 s).
 @router.get("/me/unread-count", operation_id="getUnreadCount", summary="Unread messages across all conversations",
             responses=error_responses(401))
 async def get_unread_count(user_id: CurrentUserId, session: SessionDep) -> UnreadCount:
@@ -287,6 +323,7 @@ async def get_unread_count(user_id: CurrentUserId, session: SessionDep) -> Unrea
     return UnreadCount(count=count or 0)
 
 
+# PEOPLE I BLOCKED ("Blocked users" screen).
 @router.get("/blocks", operation_id="getBlockedUsers", summary="People you have blocked", responses=error_responses(401))
 async def get_blocks(user_id: CurrentUserId, session: SessionDep) -> list[BlockedUser]:
     viewer = await active_user(session, user_id)
@@ -301,6 +338,7 @@ async def get_blocks(user_id: CurrentUserId, session: SessionDep) -> list[Blocke
     return [BlockedUser(user=UserRef(id=r.id, fullName=r.full_name, role=r.role), createdAt=r.created_at) for r in rows]
 
 
+# BLOCK SOMEONE. "on_conflict_do_nothing" = blocking twice is harmless.
 @router.post("/blocks", operation_id="blockUser", summary="Block someone (they can't message you)", status_code=204,
              response_class=Response, responses=error_responses(400, 401, 404))
 async def block_user(body: BlockInput, user_id: CurrentUserId, session: SessionDep) -> Response:
@@ -316,6 +354,7 @@ async def block_user(body: BlockInput, user_id: CurrentUserId, session: SessionD
     return Response(status_code=204)
 
 
+# UNBLOCK SOMEONE.
 @router.delete("/blocks/{userId}", operation_id="unblockUser", summary="Unblock someone", status_code=204,
                response_class=Response, responses=error_responses(401))
 async def unblock_user(userId: uuid.UUID, user_id: CurrentUserId, session: SessionDep) -> Response:

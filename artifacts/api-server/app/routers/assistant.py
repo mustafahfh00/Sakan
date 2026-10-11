@@ -1,3 +1,13 @@
+"""AI assistant endpoint: POST /api/assistant/search.
+
+Steps:
+  1) Collect context: the student's gender + university, the list of universities and neighborhoods.
+  2) Turn the sentence into filters (app/assistant.py → OpenAI or the rule parser).
+  3) Run the NORMAL listing search with those filters (app/listings.py → search).
+  4) Nothing found? Drop filters one by one (RELAX_ORDER) and search again.
+  5) Write a reply sentence, log the question (ai_queries table), and answer.
+"""
+
 from fastapi import APIRouter
 from pydantic import ValidationError
 from sqlalchemy import select
@@ -12,6 +22,7 @@ from ..schemas import AssistantFilters, AssistantQuery, AssistantReply, ListingS
 
 router = APIRouter(tags=["assistant"])
 
+# How each filter is named in the reply sentence ("so I relaxed the distance limit").
 FILTER_NAMES = {
     "maxDistanceKm": "the distance limit",
     "neighborhoodId": "the neighborhood",
@@ -33,6 +44,8 @@ NICKNAMES = {
 }
 
 
+# Converts the assistant's filters into normal search parameters (max 10 results).
+# If a value is invalid, it is dropped instead of failing the whole request.
 def _search_params(filters: AssistantFilters) -> ListingSearchParams:
     """Build search params, dropping any extracted value the search would reject."""
     values = {**filters.model_dump(exclude_none=True), "limit": 10}
@@ -50,6 +63,8 @@ def _search_params(filters: AssistantFilters) -> ListingSearchParams:
     return ListingSearchParams(limit=10)
 
 
+# Turns the filters back into words for the reply, e.g.
+# "private rooms, furnished, up to $400, within 3 km of AUIS, open to women".
 def _describe(f: AssistantFilters, ctx: Context) -> str:
     parts = [TYPE_NAMES[f.type] if f.type else "places"]
     if f.furnished == "yes":
@@ -81,6 +96,7 @@ def _describe(f: AssistantFilters, ctx: Context) -> str:
              summary="Describe what you need in your own words; get matching listings",
              responses=error_responses(400, 401))
 async def ask_assistant(body: AssistantQuery, user_id: CurrentUserId, session: SessionDep) -> AssistantReply:
+    # Step 1: context (who is asking + known places).
     viewer = await active_user(session, user_id)
     gender = await session.scalar(select(m.User.gender).where(m.User.id == viewer.id))
     universities = (await session.execute(select(m.University.id, m.University.short_name, m.University.name_en))).all()
@@ -94,9 +110,10 @@ async def ask_assistant(body: AssistantQuery, user_id: CurrentUserId, session: S
         user_gender=gender,
         user_university_id=viewer.university_id,
     )
+    # Step 2: sentence → filters. `source` is "openai" or "rules".
     filters, source = await extract(body.message, ctx)
 
-    # Search; if nothing matches, loosen the narrowest filters one at a time.
+    # Steps 3-4: Search; if nothing matches, loosen the narrowest filters one at a time.
     relaxed: list[str] = []
     current = filters.model_copy()
     while True:
@@ -107,6 +124,7 @@ async def ask_assistant(body: AssistantQuery, user_id: CurrentUserId, session: S
         setattr(current, droppable, None)
         relaxed.append(droppable)
 
+    # Step 5: write the reply sentence.
     description = _describe(filters, ctx)
     if page.total and relaxed:
         dropped = " and ".join(FILTER_NAMES[name] for name in relaxed)
@@ -116,6 +134,7 @@ async def ask_assistant(body: AssistantQuery, user_id: CurrentUserId, session: S
     else:
         reply = f"I couldn't find {description} right now. Try a higher budget or another area."
 
+    # Log the question (the admin panel counts these).
     session.add(
         m.AiQuery(user_id=viewer.id, query_text=body.message,
                   extracted_filters={**filters.model_dump(exclude_none=True), "source": source}, result_count=page.total)

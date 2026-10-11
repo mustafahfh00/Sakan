@@ -3,6 +3,11 @@
     SEED_ADMIN_PASSWORD=... python -m app.seed
 
 Does nothing if any user already exists.
+
+What it creates: universities and neighborhoods of Sulaimani (in 3 languages), 1 admin,
+5 owners, 15 students, sample listings with photos, 12 roommate profiles, 3 chats, 2 reports.
+Note: the demo owner/student accounts get a RANDOM password here (so nobody can log in
+with them on a real server). On the laptop they were given "demo-pass-123" separately.
 """
 
 import asyncio
@@ -33,6 +38,7 @@ from .security import hash_password
 
 logger = logging.getLogger("sakan.seed")
 
+# (English name, Kurdish name, Arabic name, short name, latitude, longitude)
 UNIVERSITIES = [
     ("American University of Iraq, Sulaimani", "زانکۆی ئەمریکی لە عێراق - سلێمانی", "الجامعة الأمريكية في العراق - السليمانية", "AUIS", 35.5585, 45.4388),
     ("University of Sulaimani", "زانکۆی سلێمانی", "جامعة السليمانية", "UoS", 35.5575, 45.3825),
@@ -116,6 +122,8 @@ ROOMMATE_AREAS = [
 INTERESTS = [["reading", "coffee", "walking"], ["football", "cooking", "music"], ["art", "study groups", "films"]]
 
 
+# Inserts all the sample data, in order: places → users → listings + photos →
+# roommate profiles → chats + messages → reports.
 async def seed(session: AsyncSession, admin_password: str) -> bool:
     """Insert the sample data. Returns False (and changes nothing) if users already exist."""
     if await session.scalar(select(User.id).limit(1)):
@@ -137,6 +145,7 @@ async def seed(session: AsyncSession, admin_password: str) -> bool:
     university_ids = dict((await session.execute(select(University.short_name, University.id))).tuples().all())
     neighborhoods = {n.name_en: n for n in (await session.scalars(select(Neighborhood))).all()}
 
+    # Helper: one user row with a new random id.
     def user(**values: object) -> dict[str, object]:
         return {"id": uuid.uuid4(), "language": "en", **values}
 
@@ -226,6 +235,7 @@ async def seed(session: AsyncSession, admin_password: str) -> bool:
     return True
 
 
+# Runs when you type `python -m app.seed`: needs SEED_ADMIN_PASSWORD (the admin's password).
 async def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     admin_password = os.environ.get("SEED_ADMIN_PASSWORD", "")

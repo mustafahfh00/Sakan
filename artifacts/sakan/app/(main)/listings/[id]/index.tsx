@@ -38,6 +38,13 @@ import { confirmAction, notify } from '@/utils/dialogs';
 import { getErrorMessage } from '@/utils/errors';
 import { STALE_AFTER_DAYS, daysSince, formatRent, invalidateListingQueries } from '@/utils/listings';
 
+/**
+ * LISTING DETAILS SCREEN (/listings/<id>): photos, rent, facts, bills, amenities, description,
+ * map (exact pin or approximate area), owner, and buttons:
+ *   - not mine → "Message owner", "Report"
+ *   - mine → OwnerActions: edit, confirm still available, mark rented, hide, delete
+ * Shows a warning banner if the listing wasn't confirmed for 30+ days.
+ */
 export default function ListingDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { t } = useTranslation();
@@ -68,6 +75,7 @@ export default function ListingDetailScreen() {
   );
 }
 
+// The actual page content, once the listing is loaded.
 function ListingView({ listing }: { listing: ListingDetail }) {
   const { t } = useTranslation();
   const colors = useColors();
@@ -88,6 +96,7 @@ function ListingView({ listing }: { listing: ListingDetail }) {
     [listing.location.lat, listing.location.lng, listing.location.approximate, listing.title, university],
   );
 
+  // "Open in maps": opens Google Maps at the listing's position (for directions).
   const openMap = () =>
     void Linking.openURL(
       `https://www.google.com/maps/search/?api=1&query=${listing.location.lat},${listing.location.lng}`,
@@ -259,6 +268,7 @@ function ListingView({ listing }: { listing: ListingDetail }) {
   );
 }
 
+// The owner's buttons: Edit, Confirm still available, Mark as rented, Hide/Show, Delete.
 function OwnerActions({ listing }: { listing: ListingDetail }) {
   const { t } = useTranslation();
   const colors = useColors();
@@ -269,6 +279,7 @@ function OwnerActions({ listing }: { listing: ListingDetail }) {
   const remove = useDeleteListing();
   const busy = update.isPending || confirm.isPending || remove.isPending;
 
+  // Runs one action, then reloads every listing list so all screens show the change (or shows the error).
   const run = async (action: () => Promise<unknown>, after?: () => void) => {
     setError(null);
     try {
@@ -351,6 +362,7 @@ function OwnerActions({ listing }: { listing: ListingDetail }) {
   );
 }
 
+// Small layout pieces: a titled section, one fact with an icon, a row of tags, a coloured banner.
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   const colors = useColors();
   return (

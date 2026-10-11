@@ -13,6 +13,10 @@ import { RecommendedListings } from '@/components/RecommendedListings';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
 
+/**
+ * HOME TAB: "Welcome, <first name>", shortcuts to the main features, and the
+ * "Recommended for you" listings (components/RecommendedListings.tsx).
+ */
 export default function HomeScreen() {
   const { t } = useTranslation();
   const colors = useColors();

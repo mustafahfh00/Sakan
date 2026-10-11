@@ -1,3 +1,12 @@
+/**
+ * ROOT LAYOUT — the first file that runs when the app opens. It wraps EVERY screen.
+ *
+ * It does 4 things:
+ *  1) Tells the API client where the server is (EXPO_PUBLIC_API_URL) and how to get the login token.
+ *  2) Creates the React Query client (it caches server answers so screens load fast).
+ *  3) Loads the Inter font, keeping the splash screen visible until it's ready.
+ *  4) Wraps the app in "providers" (login state, gestures, keyboard, safe area, crash protection).
+ */
 import '../global.css';
 import '@/i18n';
 import React, { useEffect } from 'react';
@@ -23,6 +32,7 @@ import {
 } from '@workspace/api-client-react';
 import { AuthProvider, ACCESS_TOKEN_KEY } from '@/contexts/AuthContext';
 
+// 1) WHERE IS THE SERVER?
 // EXPO_PUBLIC_API_URL (e.g. http://localhost:8080) for local development;
 // on Replit, EXPO_PUBLIC_DOMAIN points at the deployed API over HTTPS.
 if (process.env.EXPO_PUBLIC_API_URL) {
@@ -30,6 +40,7 @@ if (process.env.EXPO_PUBLIC_API_URL) {
 } else if (process.env.EXPO_PUBLIC_DOMAIN) {
   setBaseUrl(`https://${process.env.EXPO_PUBLIC_DOMAIN}`);
 }
+// Before every request, read the saved login token so it is sent automatically (custom-fetch.ts).
 setAuthTokenGetter(async () => {
   try {
     return await readToken(ACCESS_TOKEN_KEY);
@@ -37,8 +48,11 @@ setAuthTokenGetter(async () => {
     return null;
   }
 });
+// Keep the splash screen until the fonts are loaded.
 void SplashScreen.preventAutoHideAsync();
 
+// 2) REACT QUERY: remembers server answers for 30 s (staleTime) so going back to a screen is instant,
+// and retries a failed request once.
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
@@ -49,6 +63,7 @@ const queryClient = new QueryClient({
   },
 });
 
+// The 4 top-level groups of screens (each folder in app/ is one).
 function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerShown: false, headerBackTitle: 'Back' }}>
@@ -61,6 +76,7 @@ function RootLayoutNav() {
 }
 
 export default function RootLayout() {
+  // 3) Load the fonts.
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
@@ -68,6 +84,7 @@ export default function RootLayout() {
     Inter_700Bold,
   });
 
+  // Hide the splash screen once fonts are ready (or failed — then the default font is used).
   useEffect(() => {
     if (fontsLoaded || fontError) {
       SplashScreen.hideAsync();
@@ -76,6 +93,10 @@ export default function RootLayout() {
 
   if (!fontsLoaded && !fontError) return null;
 
+  // 4) Providers: each one gives a feature to every screen inside it.
+  //    QueryClientProvider → server data caching   · GestureHandlerRootView → swipes/taps
+  //    KeyboardProvider → keyboard handling          · SafeAreaProvider → avoid the phone notch
+  //    AuthProvider → who is logged in               · ErrorBoundary → "Something went wrong" instead of a crash
   return (
     <QueryClientProvider client={queryClient}>
       <GestureHandlerRootView style={{ flex: 1 }}>

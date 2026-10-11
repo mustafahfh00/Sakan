@@ -12,6 +12,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
 
 /** "Recommended for you" on Home: budget, preferred areas and distance to the student's university. */
+/**
+ * "RECOMMENDED FOR YOU" on the Home screen: GET /api/listings/recommended, shown as cards with
+ * the reasons as tags (fits your budget, preferred area, near your university, recently confirmed).
+ * The ranking is done by the server (api-server/app/listings.py → recommended()).
+ */
 export function RecommendedListings() {
   const { t } = useTranslation();
   const colors = useColors();

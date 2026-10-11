@@ -1,6 +1,10 @@
 import React, { Component, ComponentType, PropsWithChildren } from 'react';
 import { ErrorFallback, ErrorFallbackProps } from '@/components/ErrorFallback';
 
+/**
+ * CRASH PROTECTION: if any screen inside it throws an error while drawing, React shows
+ * ErrorFallback ("Something went wrong" + restart button) instead of a blank white screen.
+ */
 export type ErrorBoundaryProps = PropsWithChildren<{
   FallbackComponent?: ComponentType<ErrorFallbackProps>;
   onError?: (error: Error, stackTrace: string) => void;

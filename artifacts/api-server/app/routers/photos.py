@@ -1,3 +1,12 @@
+"""Photos: upload and view listing photos.
+
+    POST /api/photos      → upload one image (JPEG/PNG/WebP, max 5 MB) → answers its address
+    GET  /api/photos/{id} → the image itself
+
+The app uploads each photo first, gets back "/api/photos/<id>", and then sends those
+addresses when it creates or edits a listing. The image bytes are stored in PostgreSQL.
+"""
+
 import uuid
 from typing import Annotated
 
@@ -12,9 +21,11 @@ from ..schemas import PhotoUploadResult
 
 router = APIRouter(tags=["photos"])
 
-MAX_PHOTO_BYTES = 5 * 1024 * 1024
+MAX_PHOTO_BYTES = 5 * 1024 * 1024  # 5 MB
 
 
+# Security: checks the file's first bytes ("magic numbers") to know if it is REALLY an image,
+# instead of trusting the file name (someone could rename a virus to photo.jpg).
 def sniff_image_type(data: bytes) -> str | None:
     """Trust the file's first bytes, not the name or Content-Type the client sent."""
     if data.startswith(b"\xff\xd8\xff"):
@@ -26,6 +37,7 @@ def sniff_image_type(data: bytes) -> str | None:
     return None
 
 
+# UPLOAD A PHOTO (must be logged in and not banned).
 @router.post(
     "/photos",
     operation_id="uploadPhoto",
@@ -39,6 +51,7 @@ async def upload_photo(
     session: SessionDep,
 ) -> PhotoUploadResult:
     viewer = await active_user(session, user_id)
+    # Read at most 5 MB + 1 byte: if there is more, it's too big.
     data = await file.read(MAX_PHOTO_BYTES + 1)
     if len(data) > MAX_PHOTO_BYTES:
         raise ApiError(413, "PHOTO_TOO_LARGE", "Photos must be 5 MB or smaller.")
@@ -46,6 +59,7 @@ async def upload_photo(
     if content_type is None:
         raise ApiError(400, "UNSUPPORTED_PHOTO", "Use a JPEG, PNG or WebP image.")
 
+    # Save the image in the uploaded_photos table, remembering who uploaded it.
     photo_id = uuid.uuid4()
     await session.execute(
         insert(UploadedPhoto).values(
@@ -56,6 +70,7 @@ async def upload_photo(
     return PhotoUploadResult(url=f"/api/photos/{photo_id}")
 
 
+# VIEW A PHOTO: sends the image bytes back, so the app can show it.
 @router.get(
     "/photos/{photoId}",
     operation_id="getPhoto",
@@ -74,6 +89,7 @@ async def get_photo(photoId: uuid.UUID, session: SessionDep) -> Response:
         content=bytes(row.data),
         media_type=row.content_type,
         headers={
+            # Let the phone/browser keep a copy for a year (a photo id never changes).
             "Cache-Control": "public, max-age=31536000, immutable",  # ids never change content
             "Cross-Origin-Resource-Policy": "cross-origin",
         },

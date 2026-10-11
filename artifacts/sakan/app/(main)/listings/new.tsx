@@ -5,6 +5,10 @@ import { useCreateListing } from '@workspace/api-client-react';
 import { ListingForm } from '@/components/ListingForm';
 import { invalidateListingQueries } from '@/utils/listings';
 
+/**
+ * NEW LISTING SCREEN: shows the empty ListingForm (components/ListingForm.tsx) and, on submit,
+ * sends POST /api/listings, then opens the new listing.
+ */
 export default function NewListingScreen() {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
