@@ -1,1 +1,0 @@
-- [NativeWind in Expo Go](nativewind-expo.md) — keep its CSS runtime and class-based dark-mode settings aligned with Sakan's fixed light Expo scheme.

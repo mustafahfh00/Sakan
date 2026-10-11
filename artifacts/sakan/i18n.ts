@@ -1,7 +1,14 @@
+/**
+ * TRANSLATIONS (i18n = "internationalisation"): every piece of text shown in the app lives here.
+ * Screens never write text directly; they call  t('login.title')  and get the right sentence.
+ * Today only English ("en") exists. To add Kurdish or Arabic, add a "ckb" / "ar" block with the
+ * same keys — no screen needs to change.
+ */
 import i18next from 'i18next';
 import { getLocales } from 'expo-localization';
 import { initReactI18next } from 'react-i18next';
 
+// All the app's text, grouped by screen (common, login, register, home, listings, chat...).
 const resources = {
   en: {
     translation: {
@@ -75,21 +82,6 @@ const resources = {
         comingNext: 'Everything you need to find a home and the right people.',
         assistantTitle: 'Ask Sakan',
         assistantDescription: 'Describe what you need in your own words',
-      },
-      feature: {
-        listingsTitle: 'Student homes around Sulaimani',
-        listingsBody: 'Browse rooms and apartments, compare monthly rent, and see the details that matter before you contact an owner.',
-        listingsPhase: 'PLANNED FOR PHASE 2',
-        roommatesTitle: 'Find a roommate who fits',
-        roommatesBody: 'Share your budget, routine, and preferred neighborhoods to find students with a similar idea of home.',
-        roommatesPhase: 'PLANNED FOR PHASE 4',
-        chatTitle: 'Keep your conversations together',
-        chatBody: 'Ask owners questions and follow up with prospective roommates in one private conversation.',
-        chatPhase: 'PLANNED FOR PHASE 5',
-        assistantTitle: 'Search with Sakan',
-        assistantBody: 'Describe the kind of room or apartment you need, and Sakan will help you narrow down your options.',
-        assistantPhase: 'PLANNED FOR PHASE 6',
-        noListings: 'Listings, matching, and messaging are not part of this first phase yet.',
       },
       profile: {
         title: 'Your profile',
@@ -476,6 +468,7 @@ const resources = {
   },
 };
 
+// Use the phone's language if we support it (for now: English only).
 const deviceLanguage = getLocales().find((locale) => locale.languageCode === 'en')?.languageCode;
 
 void i18next.use(initReactI18next).init({
