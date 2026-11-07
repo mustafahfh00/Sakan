@@ -3,7 +3,7 @@ import { ActivityIndicator, Platform, StyleSheet, useColorScheme, View } from 'r
 import { Feather } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
-import { Redirect, Tabs } from 'expo-router';
+import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
 import { SymbolView } from 'expo-symbols';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,8 +13,10 @@ import { useAuth } from '@/contexts/AuthContext';
 import { getGetUnreadCountQueryKey, useGetUnreadCount } from '@workspace/api-client-react';
 
 /**
- * THE BOTTOM TAB BAR: Home · Roommates · Assistant · Chat · Profile.
- * Each tab is a file in this folder (index.tsx = Home, roommates.tsx, ...).
+ * THE BOTTOM TAB BAR: Home · Homes · Roommates · Chats · Profile.
+ * Each tab is a file in this folder (index.tsx = Home, listings.tsx = Homes, ...).
+ * Open to guests: tabs that need an account (Chats, parts of Profile) explain why and offer sign-up.
+ * The AI assistant (assistant.tsx) is no longer a tab of its own; Home and Homes open it.
  * Two versions: NativeTabLayout (newest iPhones, "liquid glass" style) and ClassicTabLayout
  * (Android, web and older iPhones). TabLayout at the bottom picks one.
  */
@@ -28,13 +30,13 @@ function NativeTabLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
         <NativeTabs.Trigger.Label>{t('tabs.home')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="listings">
+        <NativeTabs.Trigger.Icon sf={{ default: 'magnifyingglass', selected: 'magnifyingglass' }} md="search" />
+        <NativeTabs.Trigger.Label>{t('tabs.homes')}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="roommates">
         <NativeTabs.Trigger.Icon sf={{ default: 'person.2', selected: 'person.2.fill' }} md="people" />
         <NativeTabs.Trigger.Label>{t('tabs.roommates')}</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="assistant">
-        <NativeTabs.Trigger.Icon sf={{ default: 'sparkles', selected: 'sparkles' }} md="auto_awesome" />
-        <NativeTabs.Trigger.Label>{t('tabs.assistant')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="chat">
         <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }} md="chat_bubble_outline" />
@@ -44,23 +46,26 @@ function NativeTabLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="account_circle" />
         <NativeTabs.Trigger.Label>{t('tabs.profile')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="listings" hidden />
+      <NativeTabs.Trigger name="assistant" hidden />
     </NativeTabs>
   );
 }
 
-// Standard tab bar (Android / web). Shows a red badge on Chat with the unread message count,
-// asking the server every 30 seconds.
+// Standard tab bar (Android / web). Shows a red badge on Chats with the unread message count,
+// asking the server every 30 seconds (only when signed in).
 function ClassicTabLayout() {
   const { t } = useTranslation();
   const colors = useColors();
   const colorScheme = useColorScheme();
   const insets = useSafeAreaInsets();
+  const { token } = useAuth();
   const isDark = colorScheme === 'dark';
   const isIOS = Platform.OS === 'ios';
   const isWeb = Platform.OS === 'web';
-  const unread = useGetUnreadCount({ query: { queryKey: getGetUnreadCountQueryKey(), refetchInterval: 30_000 } });
-  const unreadCount = unread.data?.count ?? 0;
+  const unread = useGetUnreadCount({
+    query: { queryKey: getGetUnreadCountQueryKey(), refetchInterval: 30_000, enabled: Boolean(token) },
+  });
+  const unreadCount = token ? unread.data?.count ?? 0 : 0;
 
   return (
     <Tabs
@@ -69,16 +74,17 @@ function ClassicTabLayout() {
         tabBarInactiveTintColor: colors.mutedForeground,
         headerShown: false,
         tabBarHideOnKeyboard: true,
-        tabBarLabelStyle: { fontFamily: 'Inter_600SemiBold', fontSize: 10, marginTop: 2 },
+        tabBarLabelStyle: { fontFamily: 'Inter_600SemiBold', fontSize: 10, lineHeight: 14, marginTop: 2 },
         tabBarStyle: {
           ...(isIOS ? { position: 'absolute' as const } : {}),
           backgroundColor: isIOS ? 'transparent' : colors.card,
           borderTopWidth: 1,
           borderTopColor: colors.border,
           elevation: 0,
-          height: isWeb ? 84 : 62 + insets.bottom,
+          // Web: leave room under the labels for the phone's home indicator (components/PhoneFrame.web.tsx).
+          height: isWeb ? 80 : 62 + insets.bottom,
           paddingTop: 7,
-          paddingBottom: isWeb ? 30 : Math.max(insets.bottom, 7),
+          paddingBottom: isWeb ? 20 : Math.max(insets.bottom, 7),
         },
         tabBarBackground: () =>
           isIOS ? (
@@ -110,17 +116,17 @@ function ClassicTabLayout() {
         }}
       />
       <Tabs.Screen
+        name="listings"
+        options={{
+          title: t('tabs.homes'),
+          tabBarIcon: ({ color }) => <Feather name="search" size={20} color={color} />,
+        }}
+      />
+      <Tabs.Screen
         name="roommates"
         options={{
           title: t('tabs.roommates'),
           tabBarIcon: ({ color }) => <Feather name="users" size={20} color={color} />,
-        }}
-      />
-      <Tabs.Screen
-        name="assistant"
-        options={{
-          title: t('tabs.assistant'),
-          tabBarIcon: ({ color }) => <Feather name="zap" size={20} color={color} />,
         }}
       />
       <Tabs.Screen
@@ -132,7 +138,6 @@ function ClassicTabLayout() {
           tabBarBadgeStyle: { backgroundColor: colors.destructive, fontFamily: 'Inter_600SemiBold', fontSize: 10 },
         }}
       />
-      <Tabs.Screen name="listings" options={{ href: null }} />
       <Tabs.Screen
         name="profile"
         options={{
@@ -145,13 +150,14 @@ function ClassicTabLayout() {
             ),
         }}
       />
+      <Tabs.Screen name="assistant" options={{ href: null }} />
     </Tabs>
   );
 }
 
-// Protection: not logged in → login screen. Then choose which tab bar to show.
+// Open to everyone (guests included). Wait until we know whether someone is signed in.
 export default function TabLayout() {
-  const { isReady, token } = useAuth();
+  const { isReady } = useAuth();
   const colors = useColors();
 
   if (!isReady) {
@@ -161,7 +167,6 @@ export default function TabLayout() {
       </View>
     );
   }
-  if (!token) return <Redirect href="/(auth)/login" />;
 
   if (Platform.OS === 'ios' && isLiquidGlassAvailable()) {
     return <NativeTabLayout />;

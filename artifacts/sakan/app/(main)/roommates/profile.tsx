@@ -1,3 +1,4 @@
+import { RequireAuth } from '@/components/AuthGate';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Feather } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
@@ -32,6 +33,8 @@ import { getErrorMessage } from '@/utils/errors';
  * MY ROOMMATE PROFILE SCREEN: create or edit my roommate profile — situation (have a place /
  * need a place), budget, preferred areas, move-in date, habits, interests, bio — or delete it.
  * Saved with PUT /api/me/roommate-profile. The Roommates tab compares this with other students.
+ * This is "about me" (how others see me). What I'm looking for in a particular search lives in the
+ * search itself (find/roommate.tsx) and never changes this profile.
  */
 
 // The choices for each habit (shown as chips; must match the server's allowed values).
@@ -105,7 +108,7 @@ function defaults(profile?: RoommateProfile): FormValues {
 }
 
 // Loads my profile first (404 = I don't have one yet → empty form), then shows ProfileForm.
-export default function RoommateProfileScreen() {
+function RoommateProfileScreen() {
   const { t } = useTranslation();
   const colors = useColors();
   const profile = useGetMyRoommateProfile({ query: { queryKey: getGetMyRoommateProfileQueryKey(), retry: false } });
@@ -177,6 +180,12 @@ function ProfileForm({ profile }: { profile?: RoommateProfile }) {
       bottomOffset={80}
       keyboardShouldPersistTaps="handled"
     >
+      <View testID="roommate-profile-intro" style={[styles.intro, { backgroundColor: colors.secondary }]}>
+        <Feather name="info" size={15} color={colors.primary} />
+        <Text style={[styles.introText, { color: colors.secondaryForeground }]}>{t('roommates.form.intro')}</Text>
+      </View>
+
+      <SectionHeading title={t('roommates.form.sectionPlans')} hint={t('roommates.form.sectionPlansHint')} />
       <Group title={t('roommates.form.situation')}>
         <Chips control={form.control} name="situation" options={(['need_place', 'have_place'] as const).map((v) => ({ value: v, label: label('situation', v) }))} />
       </Group>
@@ -221,6 +230,7 @@ function ProfileForm({ profile }: { profile?: RoommateProfile }) {
       <Group title={t('roommates.form.roommatesWanted')}>
         <Chips control={form.control} name="roommatesWanted" options={[1, 2, 3, 4].map((n) => ({ value: n, label: String(n) }))} />
       </Group>
+      <SectionHeading title={t('roommates.form.sectionHabits')} hint={t('roommates.form.sectionHabitsHint')} />
       <Group title={t('roommates.form.sleep')}>
         <Chips control={form.control} name="sleepSchedule" options={SLEEP.map((v) => ({ value: v, label: label('sleep', v) }))} />
       </Group>
@@ -243,6 +253,7 @@ function ProfileForm({ profile }: { profile?: RoommateProfile }) {
         <Chips control={form.control} name="pets" options={PETS.map((v) => ({ value: v, label: label('pets', v) }))} />
       </Group>
 
+      <SectionHeading title={t('roommates.form.sectionAbout')} hint={t('roommates.form.sectionAboutHint')} />
       <Controller
         control={form.control}
         name="interests"
@@ -362,6 +373,17 @@ function NumberField({ control, name, label }: { control: Control<FormValues>; n
   );
 }
 
+// A heading that splits the long form into three parts (plans · habits · about you).
+function SectionHeading({ title, hint }: { title: string; hint: string }) {
+  const colors = useColors();
+  return (
+    <View style={[styles.sectionHeading, { borderTopColor: colors.border }]}>
+      <Text style={[styles.sectionTitle, { color: colors.foreground }]}>{title}</Text>
+      <Text style={[styles.hint, { color: colors.mutedForeground }]}>{hint}</Text>
+    </View>
+  );
+}
+
 function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   const colors = useColors();
   return (
@@ -375,6 +397,10 @@ function Group({ title, hint, children }: { title: string; hint?: string; childr
 
 const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  intro: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, borderRadius: 14, padding: 13 },
+  introText: { flex: 1, fontFamily: 'Inter_500Medium', fontSize: 12.5, lineHeight: 18 },
+  sectionHeading: { gap: 4, paddingTop: 16, borderTopWidth: StyleSheet.hairlineWidth },
+  sectionTitle: { fontFamily: 'Inter_700Bold', fontSize: 17 },
   content: { padding: 20, gap: 20 },
   row: { flexDirection: 'row', gap: 12 },
   flex: { flex: 1 },
@@ -386,3 +412,13 @@ const styles = StyleSheet.create({
   deleteButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12 },
   deleteText: { fontFamily: 'Inter_600SemiBold', fontSize: 13 },
 });
+
+// Needs an account: guests see why (components/AuthGate.tsx) instead of this screen.
+export default function RoommateProfileScreenGate() {
+  const { t } = useTranslation();
+  return (
+    <RequireAuth icon="users" title={t('roommates.form.title')} reason={t('gate.reason.roommateProfile')}>
+      <RoommateProfileScreen />
+    </RequireAuth>
+  );
+}

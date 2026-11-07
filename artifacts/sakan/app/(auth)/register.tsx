@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Feather } from '@expo/vector-icons';
-import { Link, router } from 'expo-router';
+import { NotNowLink, ReasonBanner, useAuthReturn } from '@/components/AuthReturn';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -29,7 +29,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
  * REGISTER SCREEN: create an account.
  * Fields: name, email, Iraqi phone, password, account type (student / owner), gender,
  * and university (students only — loaded from GET /api/universities).
- * Success → logged in straight away and sent to the tabs.
+ * Success → logged in straight away and taken back to what you were doing (?returnTo=...), or Home.
  */
 
 // A selectable pill button (used for Student/Owner and Female/Male).
@@ -69,6 +69,7 @@ export default function RegisterScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { register: createAccount } = useAuth();
+  const afterAuth = useAuthReturn();
   const universitiesQuery = useGetUniversities({
     query: {
       queryKey: getGetUniversitiesQueryKey(),
@@ -93,12 +94,13 @@ export default function RegisterScreen() {
   const role = form.watch('role');
   const selectedUniversity = form.watch('universityId');
 
-  // "Create account" button: check the form (registerSchema), then call register() from AuthContext.
+  // "Create account" button: check the form (registerSchema), then call register() from AuthContext,
+  // then go back to what the user was doing (or Home).
   const submit = form.handleSubmit(async (values) => {
     setServerError(null);
     try {
       await createAccount(values);
-      router.replace('/(tabs)');
+      afterAuth.finish();
     } catch (error) {
       setServerError(getErrorMessage(error, t('common.somethingWentWrong')));
     }
@@ -116,6 +118,7 @@ export default function RegisterScreen() {
       keyboardShouldPersistTaps="handled"
     >
       <View className="w-full max-w-md self-center" style={styles.content}>
+        <NotNowLink />
         <BrandHeader subtitle="STUDENT HOUSING · SULAIMANI" />
         <View style={styles.headingBlock}>
           <Text style={[styles.title, { color: colors.foreground }]}>{t('auth.joinSakan')}</Text>
@@ -123,6 +126,7 @@ export default function RegisterScreen() {
             {t('auth.registerSubtitle')}
           </Text>
         </View>
+        <ReasonBanner reason={afterAuth.reason} />
 
         <View style={styles.form}>
           <Controller
@@ -337,11 +341,9 @@ export default function RegisterScreen() {
           <Text style={[styles.footerText, { color: colors.mutedForeground }]}>
             {t('auth.haveAccount')}
           </Text>
-          <Link href="/(auth)/login" asChild>
-            <Pressable testID="open-login" accessibilityRole="button" hitSlop={8}>
-              <Text style={[styles.link, { color: colors.primary }]}>{t('auth.signInLink')}</Text>
-            </Pressable>
-          </Link>
+          <Pressable testID="open-login" accessibilityRole="button" hitSlop={8} onPress={() => afterAuth.switchTo('login')}>
+            <Text style={[styles.link, { color: colors.primary }]}>{t('auth.signInLink')}</Text>
+          </Pressable>
         </View>
       </View>
     </KeyboardAwareScrollViewCompat>

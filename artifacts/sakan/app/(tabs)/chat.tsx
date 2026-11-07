@@ -5,7 +5,9 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getGetConversationsQueryKey, useGetConversations, type Conversation } from '@workspace/api-client-react';
+import { SignInRequired } from '@/components/AuthGate';
 import { initials } from '@/components/RoommateCard';
+import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { getErrorMessage } from '@/utils/errors';
 
@@ -28,8 +30,9 @@ export default function ChatTab() {
   const { t } = useTranslation();
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { token } = useAuth();
   const conversations = useGetConversations({
-    query: { queryKey: getGetConversationsQueryKey(), refetchInterval: 10_000 },
+    query: { queryKey: getGetConversationsQueryKey(), refetchInterval: 10_000, enabled: Boolean(token) },
   });
   const open = useCallback((id: string) => router.push({ pathname: '/chat/[conversationId]', params: { conversationId: id } }), []);
 
@@ -72,6 +75,18 @@ export default function ChatTab() {
     },
     [colors, open, t],
   );
+
+  // Guests: messages need an account — explain why instead of an empty list.
+  if (!token) {
+    return (
+      <SafeAreaView className="flex-1 bg-sand" edges={['top', 'left', 'right']}>
+        <View style={[styles.list, styles.header]}>
+          <Text style={[styles.title, { color: colors.foreground }]}>{t('chat.title')}</Text>
+        </View>
+        <SignInRequired icon="message-circle" title={t('chat.guestTitle')} reason={t('gate.reason.chat')} />
+      </SafeAreaView>
+    );
+  }
 
   return (
     <SafeAreaView className="flex-1 bg-sand" edges={['top', 'left', 'right']}>

@@ -31,6 +31,8 @@ import {
   setBaseUrl,
 } from '@workspace/api-client-react';
 import { AuthProvider, ACCESS_TOKEN_KEY } from '@/contexts/AuthContext';
+import { SearchProvider } from '@/contexts/SearchContext';
+import { PhoneFrame, USE_PHONE_FRAME } from '@/components/PhoneFrame';
 
 // 1) WHERE IS THE SERVER?
 // EXPO_PUBLIC_API_URL (e.g. http://localhost:8080) for local development;
@@ -63,11 +65,12 @@ const queryClient = new QueryClient({
   },
 });
 
-// The 4 top-level groups of screens (each folder in app/ is one).
+// The top-level screens: the welcome screen and the 3 groups (each folder in app/ is one).
 function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerShown: false, headerBackTitle: 'Back' }}>
       <Stack.Screen name="index" />
+      <Stack.Screen name="welcome" />
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="(main)" options={{ headerShown: false }} />
@@ -75,7 +78,13 @@ function RootLayoutNav() {
   );
 }
 
-export default function RootLayout() {
+// On a laptop/desktop browser, show the app inside a phone (components/PhoneFrame.web.tsx);
+// on phones, and inside that phone, run the app itself.
+export default function Root() {
+  return USE_PHONE_FRAME ? <PhoneFrame /> : <RootLayout />;
+}
+
+function RootLayout() {
   // 3) Load the fonts.
   const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
@@ -97,16 +106,19 @@ export default function RootLayout() {
   //    QueryClientProvider → server data caching   · GestureHandlerRootView → swipes/taps
   //    KeyboardProvider → keyboard handling          · SafeAreaProvider → avoid the phone notch
   //    AuthProvider → who is logged in               · ErrorBoundary → "Something went wrong" instead of a crash
+  //    SearchProvider → the current housing / roommate search (kept apart from the profile)
   return (
     <QueryClientProvider client={queryClient}>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <KeyboardProvider>
           <SafeAreaProvider>
             <AuthProvider>
-              <ErrorBoundary>
-                <StatusBar style="dark" />
-                <RootLayoutNav />
-              </ErrorBoundary>
+              <SearchProvider>
+                <ErrorBoundary>
+                  <StatusBar style="dark" />
+                  <RootLayoutNav />
+                </ErrorBoundary>
+              </SearchProvider>
             </AuthProvider>
           </SafeAreaProvider>
         </KeyboardProvider>

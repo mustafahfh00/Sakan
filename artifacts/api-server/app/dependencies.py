@@ -42,3 +42,19 @@ async def require_auth(
 
 # Shortcut type: "give me the id of the logged-in user" (runs require_auth first).
 CurrentUserId = Annotated[uuid.UUID, Depends(require_auth)]
+
+
+# The login check for PUBLIC endpoints that guests may also use (browsing listings).
+# No token → None (a guest). A token that is present but bad or expired is still a 401,
+# so the app notices the expired session instead of silently treating the user as a guest.
+async def optional_auth(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
+) -> uuid.UUID | None:
+    """The signed-in user's id, or None for a guest; a 401 if a token is sent but invalid."""
+    if credentials is None or not credentials.credentials:
+        return None
+    return await require_auth(credentials)
+
+
+# Shortcut type: "the logged-in user's id, or None for a guest".
+OptionalUserId = Annotated[uuid.UUID | None, Depends(optional_auth)]

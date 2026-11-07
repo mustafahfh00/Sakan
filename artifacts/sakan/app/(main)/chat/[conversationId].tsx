@@ -1,3 +1,4 @@
+import { RequireAuth } from '@/components/AuthGate';
 import { Feather } from '@expo/vector-icons';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
@@ -47,7 +48,7 @@ function refreshChatQueries(queryClient: ReturnType<typeof useQueryClient>) {
   });
 }
 
-export default function ChatScreen() {
+function ChatScreen() {
   const { conversationId, listingId } = useLocalSearchParams<{ conversationId: string; listingId?: string }>();
   const { t } = useTranslation();
   const colors = useColors();
@@ -299,3 +300,13 @@ const styles = StyleSheet.create({
   blocked: { borderTopWidth: StyleSheet.hairlineWidth, padding: 14 },
   blockedText: { fontFamily: 'Inter_500Medium', fontSize: 13, textAlign: 'center' },
 });
+
+// Needs an account: guests see why (components/AuthGate.tsx) instead of this screen.
+export default function ChatScreenGate() {
+  const { t } = useTranslation();
+  return (
+    <RequireAuth icon="message-circle" title={t('chat.title')} reason={t('gate.reason.chat')}>
+      <ChatScreen />
+    </RequireAuth>
+  );
+}

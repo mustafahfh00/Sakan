@@ -7,10 +7,11 @@ SE 491 capstone project, American University of Iraq, Sulaimani.
 
 | Proposal requirement | What's in the app |
 |---|---|
-| 1. Accounts and profiles | Register / sign in as student or owner, editable profile, university, budget, preferred areas and roommate preferences |
+| Guided, guest-friendly UX | Welcome screen, explore as a guest, "What are you looking for?" Home, step-by-step housing and roommate searches whose criteria never change the profile, sign-up only when an action needs it (see [docs/UX-REDESIGN.md](docs/UX-REDESIGN.md)) |
+| 1. Accounts and profiles | Register / sign in as student or owner, editable profile, university, and a roommate profile (habits, plans, bio) |
 | 2. Listings | Post, edit, hide, mark rented, confirm "still available" and remove apartments and rooms with photos and a map pin |
-| 3. Search and filtering | Price, type, bedrooms, people, furnishing, gender, neighborhood, distance to your university; list or map view |
-| 4. Roommate finder | Lifestyle profile and 0–100 compatibility matching that explains *why* two students match |
+| 3. Search and filtering | Guided questions, then editable criteria chips; price, type, bedrooms, people, furnishing, amenities, gender, neighborhood, distance to a university; list or map view |
+| 4. Roommate finder | Lifestyle profile and 0–100 compatibility matching that explains *why* two students match; each search sets its own budget, areas and "what matters" |
 | 5. Messaging | One-to-one chats with owners and roommates, unread badges, shared listing cards, blocking |
 | 6. AI housing assistant | Describe what you need in your own words; uses the OpenAI API when configured, a built-in parser otherwise |
 | Recommendations | "Recommended for you" from budget, areas, distance and freshness |
@@ -38,7 +39,7 @@ lib/
   api-spec/          OpenAPI spec + Orval config
   api-zod/           Zod schemas used by the app's forms
   api-client-react/  Generated React Query client
-docs/                Architecture diagrams, deployment guide
+docs/                Architecture diagrams, deployment guide, UX redesign notes
 ```
 
 ## Getting started
@@ -62,7 +63,7 @@ pnpm --filter @workspace/api-server run dev         # http://localhost:8080/api/
 # Mobile app (in a second terminal)
 pnpm install
 cd artifacts/sakan
-EXPO_PUBLIC_API_URL=http://localhost:8080 pnpm exec expo start --web     # in the browser
+EXPO_PUBLIC_API_URL=http://localhost:8080 pnpm exec expo start --web     # in the browser (shown in a phone frame; ?frame=0 to turn it off)
 EXPO_PUBLIC_API_URL=http://<laptop-ip>:8080 pnpm exec expo start         # Expo Go on a phone (same Wi-Fi)
 ```
 

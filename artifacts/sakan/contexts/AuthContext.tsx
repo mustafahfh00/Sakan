@@ -94,11 +94,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   // After login/register: save the token on the device and remember the profile.
+  // Then reload what was fetched as a guest (e.g. a listing without the owner's phone),
+  // so the screen the user returns to shows the signed-in version.
   const saveSession = useCallback(
     async (response: AuthResponse) => {
       await writeToken(ACCESS_TOKEN_KEY, response.accessToken);
       setToken(response.accessToken);
       queryClient.setQueryData(getGetMeQueryKey(), response.user);
+      void queryClient.invalidateQueries({ predicate: (query) => query.queryKey[0] !== getGetMeQueryKey()[0] });
     },
     [queryClient],
   );

@@ -80,6 +80,8 @@ def test_listing_responses_validate_against_spec(client, make_user, neighborhood
     ).json()
     assert_matches("ListingDetail", created)
     assert_matches("ListingDetail", client.get(f"/api/listings/{created['id']}", headers=student).json())
+    assert_matches("ListingDetail", client.get(f"/api/listings/{created['id']}").json())  # as a guest
+    assert_matches("ListingPage", client.get("/api/listings", params={"amenities": ["AC"]}).json())
     assert_matches(
         "ListingDetail",
         client.patch(f"/api/listings/{created['id']}", headers=owner, json={"status": "rented"}).json(),
@@ -108,7 +110,11 @@ def test_social_and_admin_responses_validate_against_spec(client, make_user, mak
     assert_matches("RoommateProfile", client.put("/api/me/roommate-profile", headers=a, json=profile).json())
     client.put("/api/me/roommate-profile", headers=b, json={**profile, "situation": "have_place"})
     assert_matches("RoommatePage", client.get("/api/roommates", headers=a).json())
+    criteria = {"mySituation": "have_place", "budgetMax": 500000, "areaIds": [neighborhoods["Goizha"]], "smoking": "no"}
+    assert_matches("RoommatePage", client.get("/api/roommates", headers=a, params=criteria).json())
     assert_matches("RoommateMatch", client.get(f"/api/roommates/{user_id(client, b)}", headers=a).json())
+    assert_matches("RoommateMatch", client.get(f"/api/roommates/{user_id(client, b)}", headers=a, params=criteria).json())
+    assert_matches("RoommatePreview", client.get("/api/roommates/preview", params={"budgetMax": 500000}).json())
 
     listing = post_listing(owner)
     for item in client.get("/api/listings/recommended", headers=a).json():

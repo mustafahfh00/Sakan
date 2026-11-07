@@ -1,14 +1,16 @@
-import { Redirect, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
 
 /**
- * Signed-in screens outside the tab bar (listing details, forms, ...), with a back header.
- * Protection: if you are NOT logged in, it sends you to the login screen.
+ * Screens outside the tab bar (listing details, guided searches, forms, ...), with a back header.
+ * Some are public (a listing's page, the guided searches); the ones that need an account wrap
+ * themselves in <RequireAuth> (components/AuthGate.tsx), which explains why instead of redirecting.
+ * The server checks every protected request on its own, too.
  */
 export default function MainLayout() {
-  const { isReady, token } = useAuth();
+  const { isReady } = useAuth();
   const colors = useColors();
 
   if (!isReady) {
@@ -18,7 +20,6 @@ export default function MainLayout() {
       </View>
     );
   }
-  if (!token) return <Redirect href="/(auth)/login" />;
 
   return (
     <Stack

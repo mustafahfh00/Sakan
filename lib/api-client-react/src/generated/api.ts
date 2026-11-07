@@ -34,6 +34,7 @@ import type {
   FeedbackInput,
   GetAdminReportsParams,
   GetMessagesParams,
+  GetRoommateParams,
   HealthStatus,
   ListingDetail,
   ListingInput,
@@ -45,6 +46,7 @@ import type {
   MessagePage,
   Neighborhood,
   PhotoUploadResult,
+  PreviewRoommatesParams,
   ProfileUpdate,
   RecommendedListing,
   RegisterRequest,
@@ -53,6 +55,7 @@ import type {
   ResolveReport,
   RoommateMatch,
   RoommatePage,
+  RoommatePreview,
   RoommateProfile,
   RoommateProfileInput,
   SearchListingsParams,
@@ -668,6 +671,14 @@ export const getSearchListingsUrl = (params?: SearchListingsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["amenities"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
 
     if (value !== undefined) {
       normalizedParams.append(key, value === null ? 'null' : String(value))
@@ -680,7 +691,8 @@ export const getSearchListingsUrl = (params?: SearchListingsParams,) => {
 }
 
 /**
- * @summary Search active listings
+ * Guests may search without a token; their results always show approximate locations.
+ * @summary Search active listings (open to guests)
  */
 export const searchListings = async (params?: SearchListingsParams, options?: Parameters<typeof customFetch>[1]): Promise<ListingPage> => {
 
@@ -727,7 +739,7 @@ export type SearchListingsQueryError = ErrorType<ErrorEnvelope>
 
 
 /**
- * @summary Search active listings
+ * @summary Search active listings (open to guests)
  */
 
 export function useSearchListings<TData = Awaited<ReturnType<typeof searchListings>>, TError = ErrorType<ErrorEnvelope>>(
@@ -999,7 +1011,8 @@ export const getGetListingUrl = (listingId: string,) => {
 }
 
 /**
- * @summary Get one listing
+ * Guests see active listings only, the owner's first name, no phone number and an approximate location.
+ * @summary Get one listing (open to guests, with private details hidden)
  */
 export const getListing = async (listingId: string, options?: Parameters<typeof customFetch>[1]): Promise<ListingDetail> => {
 
@@ -1046,7 +1059,7 @@ export type GetListingQueryError = ErrorType<ErrorEnvelope>
 
 
 /**
- * @summary Get one listing
+ * @summary Get one listing (open to guests, with private details hidden)
  */
 
 export function useGetListing<TData = Awaited<ReturnType<typeof getListing>>, TError = ErrorType<ErrorEnvelope>>(
@@ -1624,6 +1637,14 @@ export const getSearchRoommatesUrl = (params?: SearchRoommatesParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["areaIds"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
 
     if (value !== undefined) {
       normalizedParams.append(key, value === null ? 'null' : String(value))
@@ -1636,6 +1657,7 @@ export const getSearchRoommatesUrl = (params?: SearchRoommatesParams,) => {
 }
 
 /**
+ * The criteria parameters (mySituation ... noPets) belong to THIS search only and are never saved to the profile. People who clash with a wanted trait are left out.
  * @summary Compatible roommates, best match first
  */
 export const searchRoommates = async (params?: SearchRoommatesParams, options?: Parameters<typeof customFetch>[1]): Promise<RoommatePage> => {
@@ -1704,20 +1726,36 @@ export function useSearchRoommates<TData = Awaited<ReturnType<typeof searchRoomm
 
 
 
-export const getGetRoommateUrl = (userId: string,) => {
+export const getPreviewRoommatesUrl = (params?: PreviewRoommatesParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["areaIds"];
 
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
-  return `/api/roommates/${userId}`
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/roommates/preview?${stringifiedParams}` : `/api/roommates/preview`
 }
 
 /**
- * @summary One student's roommate profile and how well you match
+ * Returns only two numbers, never names or profiles. Signed-in students only count people they could be matched with.
+ * @summary How many students are looking for a roommate (counts only; open to guests)
  */
-export const getRoommate = async (userId: string, options?: Parameters<typeof customFetch>[1]): Promise<RoommateMatch> => {
+export const previewRoommates = async (params?: PreviewRoommatesParams, options?: Parameters<typeof customFetch>[1]): Promise<RoommatePreview> => {
 
-  return customFetch<RoommateMatch>(getGetRoommateUrl(userId),
+  return customFetch<RoommatePreview>(getPreviewRoommatesUrl(params),
   {
     ...options,
     method: 'GET'
@@ -1730,23 +1768,120 @@ export const getRoommate = async (userId: string, options?: Parameters<typeof cu
 
 
 
-export const getGetRoommateQueryKey = (userId: string,) => {
+export const getPreviewRoommatesQueryKey = (params?: PreviewRoommatesParams,) => {
     return [
-    `/api/roommates/${userId}`
+    `/api/roommates/preview`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetRoommateQueryOptions = <TData = Awaited<ReturnType<typeof getRoommate>>, TError = ErrorType<ErrorEnvelope>>(userId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRoommate>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getPreviewRoommatesQueryOptions = <TData = Awaited<ReturnType<typeof previewRoommates>>, TError = ErrorType<ErrorEnvelope>>(params?: PreviewRoommatesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof previewRoommates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetRoommateQueryKey(userId);
+  const queryKey =  queryOptions?.queryKey ?? getPreviewRoommatesQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRoommate>>> = ({ signal }) => getRoommate(userId, { signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof previewRoommates>>> = ({ signal }) => previewRoommates(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof previewRoommates>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type PreviewRoommatesQueryResult = NonNullable<Awaited<ReturnType<typeof previewRoommates>>>
+export type PreviewRoommatesQueryError = ErrorType<ErrorEnvelope>
+
+
+/**
+ * @summary How many students are looking for a roommate (counts only; open to guests)
+ */
+
+export function usePreviewRoommates<TData = Awaited<ReturnType<typeof previewRoommates>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: PreviewRoommatesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof previewRoommates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getPreviewRoommatesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetRoommateUrl = (userId: string,
+    params?: GetRoommateParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["areaIds"];
+
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/roommates/${userId}?${stringifiedParams}` : `/api/roommates/${userId}`
+}
+
+/**
+ * Accepts the same search criteria as searchRoommates so the score matches the results card.
+ * @summary One student's roommate profile and how well you match
+ */
+export const getRoommate = async (userId: string,
+    params?: GetRoommateParams, options?: Parameters<typeof customFetch>[1]): Promise<RoommateMatch> => {
+
+  return customFetch<RoommateMatch>(getGetRoommateUrl(userId,params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRoommateQueryKey = (userId: string,
+    params?: GetRoommateParams,) => {
+    return [
+    `/api/roommates/${userId}`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetRoommateQueryOptions = <TData = Awaited<ReturnType<typeof getRoommate>>, TError = ErrorType<ErrorEnvelope>>(userId: string,
+    params?: GetRoommateParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRoommate>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRoommateQueryKey(userId,params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRoommate>>> = ({ signal }) => getRoommate(userId,params, { signal, ...requestOptions });
 
 
 
@@ -1764,11 +1899,12 @@ export type GetRoommateQueryError = ErrorType<ErrorEnvelope>
  */
 
 export function useGetRoommate<TData = Awaited<ReturnType<typeof getRoommate>>, TError = ErrorType<ErrorEnvelope>>(
- userId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRoommate>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ userId: string,
+    params?: GetRoommateParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRoommate>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getGetRoommateQueryOptions(userId,options)
+  const queryOptions = getGetRoommateQueryOptions(userId,params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

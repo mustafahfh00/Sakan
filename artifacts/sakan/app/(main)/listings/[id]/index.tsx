@@ -28,6 +28,7 @@ import {
   type ListingDetail,
   type ListingUpdateStatus,
 } from '@workspace/api-client-react';
+import { useAuthPrompt } from '@/components/AuthGate';
 import { LeafletMap, type MapMarker } from '@/components/LeafletMap';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ReportSheet } from '@/components/ReportSheet';
@@ -41,7 +42,7 @@ import { STALE_AFTER_DAYS, daysSince, formatRent, invalidateListingQueries } fro
 /**
  * LISTING DETAILS SCREEN (/listings/<id>): photos, rent, facts, bills, amenities, description,
  * map (exact pin or approximate area), owner, and buttons:
- *   - not mine → "Message owner", "Report"
+ *   - not mine → "Message owner", "Report" (guests are asked to make an account first, then come back here)
  *   - mine → OwnerActions: edit, confirm still available, mark rented, hide, delete
  * Shows a warning banner if the listing wasn't confirmed for 30+ days.
  */
@@ -86,6 +87,8 @@ function ListingView({ listing }: { listing: ListingDetail }) {
   const confirmedDays = daysSince(listing.lastConfirmedAt);
   const chat = useOpenChat();
   const { user } = useAuth();
+  // Guests can read the whole listing; contacting or reporting asks them to make an account first.
+  const auth = useAuthPrompt();
   const universities = useGetUniversities({ query: { queryKey: getGetUniversitiesQueryKey(), staleTime: 60 * 60_000 } });
   const university = universities.data?.find((u) => u.id === user?.universityId);
   const markers = useMemo<MapMarker[]>(
@@ -233,7 +236,7 @@ function ListingView({ listing }: { listing: ListingDetail }) {
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={[styles.cardTitle, { color: colors.cardForeground }]}>{listing.owner.fullName}</Text>
                 <Text style={[styles.muted, { color: colors.mutedForeground }]}>
-                  {listing.owner.phone ?? t('listings.detail.noPhone')}
+                  {listing.owner.phone ?? (auth.isGuest ? t('listings.detail.guestContact') : t('listings.detail.noPhone'))}
                 </Text>
               </View>
               {listing.owner.phone ? (
@@ -253,10 +256,10 @@ function ListingView({ listing }: { listing: ListingDetail }) {
               title={t('listings.detail.message')}
               icon="message-circle"
               loading={chat.isOpening}
-              onPress={() => void chat.open(listing.owner.id, listing.id)}
+              onPress={() => auth.require(t('gate.reason.contactOwner'), () => void chat.open(listing.owner.id, listing.id))}
             />
             {chat.error ? <Text style={[styles.muted, { color: colors.destructive }]}>{getErrorMessage(chat.error, '')}</Text> : null}
-            <Pressable testID="report-listing" accessibilityRole="button" onPress={() => setReporting(true)} style={styles.reportLink}>
+            <Pressable testID="report-listing" accessibilityRole="button" onPress={() => auth.require(t('gate.reason.report'), () => setReporting(true))} style={styles.reportLink}>
               <Feather name="flag" size={13} color={colors.mutedForeground} />
               <Text style={[styles.muted, { color: colors.mutedForeground }]}>{t('listings.detail.report')}</Text>
             </Pressable>
@@ -264,6 +267,7 @@ function ListingView({ listing }: { listing: ListingDetail }) {
         )}
       </View>
       <ReportSheet target={reporting ? { type: 'listing', id: listing.id } : null} onClose={() => setReporting(false)} />
+      {auth.sheet}
     </ScrollView>
   );
 }

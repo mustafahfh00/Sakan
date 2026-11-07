@@ -1,3 +1,4 @@
+import { RequireAuth } from '@/components/AuthGate';
 import { Feather } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { Redirect, Stack, router } from 'expo-router';
@@ -34,7 +35,7 @@ import { getErrorMessage } from '@/utils/errors';
 
 type Tab = 'reports' | 'feedback';
 
-export default function AdminScreen() {
+function AdminScreen() {
   const { t } = useTranslation();
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -226,3 +227,13 @@ const styles = StyleSheet.create({
   smallButton: { flexDirection: 'row', alignItems: 'center', gap: 5, borderWidth: 1, borderRadius: 12, paddingHorizontal: 10, paddingVertical: 7 },
   smallButtonText: { fontFamily: 'Inter_600SemiBold', fontSize: 12 },
 });
+
+// Needs an account: guests see why (components/AuthGate.tsx) instead of this screen.
+export default function AdminScreenGate() {
+  const { t } = useTranslation();
+  return (
+    <RequireAuth icon="shield" title={t('profile.admin')} reason={t('gate.reason.account')}>
+      <AdminScreen />
+    </RequireAuth>
+  );
+}

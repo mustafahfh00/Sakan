@@ -6,6 +6,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, 
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAskAssistant, type AssistantReply } from '@workspace/api-client-react';
+import { useAuthPrompt } from '@/components/AuthGate';
 import { ListingCard } from '@/components/ListingCard';
 import { useColors } from '@/hooks/useColors';
 import { getErrorMessage } from '@/utils/errors';
@@ -25,13 +26,16 @@ export default function AssistantTab() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const ask = useAskAssistant();
+  const auth = useAuthPrompt();
   const [text, setText] = useState('');
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
   const scroll = useRef<ScrollView>(null);
   const examples = t('assistant.examples', { returnObjects: true }) as string[];
 
   // Send a question: show it immediately, call the server, then put the answer (or error) under it.
-  const submit = async (question: string) => {
+  // Guests are invited to make an account first (the assistant uses a paid AI service).
+  const submit = (question: string) => auth.require(t('gate.reason.assistant'), () => void send(question));
+  const send = async (question: string) => {
     const message = question.trim();
     if (message.length < 2 || ask.isPending) return;
     const id = Date.now();
@@ -55,10 +59,22 @@ export default function AssistantTab() {
           onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
         >
           <View style={styles.header}>
+            <Pressable testID="assistant-back" accessibilityRole="button" accessibilityLabel={t('find.back')} hitSlop={10}
+              onPress={() => (router.canGoBack() ? router.back() : router.navigate('/(tabs)'))}
+              style={[styles.back, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <Feather name="chevron-left" size={20} color={colors.foreground} />
+            </Pressable>
             <Text style={[styles.eyebrow, { color: colors.mutedForeground }]}>SAKAN · AI</Text>
             <Text style={[styles.title, { color: colors.foreground }]}>{t('assistant.title')}</Text>
             <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>{t('assistant.subtitle')}</Text>
           </View>
+
+          {auth.isGuest ? (
+            <View testID="assistant-guest-note" style={[styles.guestNote, { backgroundColor: colors.secondary }]}>
+              <Feather name="info" size={14} color={colors.primary} />
+              <Text style={[styles.guestNoteText, { color: colors.secondaryForeground }]}>{t('assistant.guestNote')}</Text>
+            </View>
+          ) : null}
 
           {exchanges.length === 0 ? (
             <View style={styles.examples}>
@@ -129,6 +145,7 @@ export default function AssistantTab() {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+      {auth.sheet}
     </SafeAreaView>
   );
 }
@@ -140,6 +157,9 @@ const styles = StyleSheet.create({
   eyebrow: { fontFamily: 'Inter_600SemiBold', fontSize: 10, letterSpacing: 1.2 },
   title: { fontFamily: 'Inter_700Bold', fontSize: 28, letterSpacing: -0.7 },
   subtitle: { fontFamily: 'Inter_400Regular', fontSize: 13 },
+  back: { width: 40, height: 40, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  guestNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, borderRadius: 14, padding: 12 },
+  guestNoteText: { flex: 1, fontFamily: 'Inter_500Medium', fontSize: 12.5, lineHeight: 18 },
   examples: { gap: 9 },
   example: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderRadius: 14, padding: 13 },
   exampleText: { flex: 1, fontFamily: 'Inter_500Medium', fontSize: 13 },

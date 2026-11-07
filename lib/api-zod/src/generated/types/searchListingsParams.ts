@@ -5,6 +5,7 @@
  * Sakan student housing API
  * OpenAPI spec version: 0.1.0
  */
+import type { Amenity } from './amenity';
 import type { Currency } from './currency';
 import type { Furnished } from './furnished';
 import type { ListingType } from './listingType';
@@ -59,6 +60,11 @@ maxDistanceKm?: number;
  * Only listings available on or before this date
  */
 availableBy?: Date;
+/**
+ * Only listings that have ALL of these amenities
+ * @maxItems 9
+ */
+amenities?: Amenity[];
 sort?: SearchListingsSort;
 /**
  * @minimum 1

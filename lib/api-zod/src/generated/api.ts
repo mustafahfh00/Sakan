@@ -181,7 +181,8 @@ export const GetNeighborhoodsResponse = zod.array(GetNeighborhoodsResponseItem)
 
 
 /**
- * @summary Search active listings
+ * Guests may search without a token; their results always show approximate locations.
+ * @summary Search active listings (open to guests)
  */
 export const searchListingsQueryQMax = 100;
 
@@ -198,6 +199,8 @@ export const searchListingsQueryMinOccupantsMax = 20;
 
 export const searchListingsQueryMaxDistanceKmExclusiveMin = 0;
 export const searchListingsQueryMaxDistanceKmMax = 50;
+
+export const searchListingsQueryAmenitiesMax = 9;
 
 export const searchListingsQuerySortDefault = `newest`;
 export const searchListingsQueryLimitDefault = 20;
@@ -223,6 +226,7 @@ export const SearchListingsQueryParams = zod.object({
   "universityId": zod.coerce.number().int().min(1).optional().describe('Adds distanceKm to each result; required for maxDistanceKm and sort=distance'),
   "maxDistanceKm": zod.coerce.number().gt(searchListingsQueryMaxDistanceKmExclusiveMin).max(searchListingsQueryMaxDistanceKmMax).optional(),
   "availableBy": zod.date().optional().describe('Only listings available on or before this date'),
+  "amenities": zod.array(zod.enum(['AC', 'heating', 'washing_machine', 'kitchen', 'balcony', 'parking', 'elevator', 'security', 'internet'])).max(searchListingsQueryAmenitiesMax).optional().describe('Only listings that have ALL of these amenities'),
   "sort": zod.enum(['newest', 'price_asc', 'price_desc', 'distance', 'recently_confirmed']).default(searchListingsQuerySortDefault),
   "limit": zod.coerce.number().int().min(1).max(searchListingsQueryLimitMax).default(searchListingsQueryLimitDefault),
   "offset": zod.coerce.number().int().min(searchListingsQueryOffsetMin).max(searchListingsQueryOffsetMax).default(searchListingsQueryOffsetDefault)
@@ -459,7 +463,8 @@ export const GetRecommendedListingsResponse = zod.array(GetRecommendedListingsRe
 
 
 /**
- * @summary Get one listing
+ * Guests see active listings only, the owner's first name, no phone number and an approximate location.
+ * @summary Get one listing (open to guests, with private details hidden)
  */
 export const GetListingResponse = zod.object({
   "id": zod.string().uuid(),
@@ -803,12 +808,27 @@ export const DeleteMyRoommateProfileResponse = zod.void()
 
 
 /**
+ * The criteria parameters (mySituation ... noPets) belong to THIS search only and are never saved to the profile. People who clash with a wanted trait are left out.
  * @summary Compatible roommates, best match first
  */
 
 export const searchRoommatesQueryMinScoreMin = 0;
 export const searchRoommatesQueryMinScoreMax = 100;
 
+export const searchRoommatesQueryBudgetMinMin = 0;
+export const searchRoommatesQueryBudgetMinMax = 100000000;
+
+export const searchRoommatesQueryBudgetMaxMin = 0;
+export const searchRoommatesQueryBudgetMaxMax = 100000000;
+
+
+export const searchRoommatesQueryAreaIdsMax = 10;
+
+export const searchRoommatesQuerySameUniversityDefault = false;
+export const searchRoommatesQueryMinCleanlinessMax = 5;
+
+export const searchRoommatesQueryQuietStudyDefault = false;
+export const searchRoommatesQueryNoPetsDefault = false;
 export const searchRoommatesQueryLimitDefault = 20;
 export const searchRoommatesQueryLimitMax = 50;
 
@@ -819,9 +839,20 @@ export const searchRoommatesQueryOffsetMax = 10000;
 
 
 export const SearchRoommatesQueryParams = zod.object({
-  "situation": zod.enum(['have_place', 'need_place']).optional(),
+  "situation": zod.enum(['have_place', 'need_place']).optional().describe('Only people in this situation'),
   "neighborhoodId": zod.coerce.number().int().min(1).optional(),
   "minScore": zod.coerce.number().int().min(searchRoommatesQueryMinScoreMin).max(searchRoommatesQueryMinScoreMax).optional(),
+  "mySituation": zod.enum(['have_place', 'need_place']).optional().describe('My situation for this search'),
+  "budgetMin": zod.coerce.number().int().min(searchRoommatesQueryBudgetMinMin).max(searchRoommatesQueryBudgetMinMax).optional(),
+  "budgetMax": zod.coerce.number().int().min(searchRoommatesQueryBudgetMaxMin).max(searchRoommatesQueryBudgetMaxMax).optional(),
+  "areaIds": zod.array(zod.coerce.number().int().min(1)).max(searchRoommatesQueryAreaIdsMax).optional().describe('Neighborhoods I\'d like to live in for this search'),
+  "sameUniversity": zod.coerce.boolean().default(searchRoommatesQuerySameUniversityDefault).describe('Only students at my university'),
+  "sleepSchedule": zod.enum(['early', 'late']).optional().describe('Wanted sleep schedule'),
+  "minCleanliness": zod.coerce.number().int().min(1).max(searchRoommatesQueryMinCleanlinessMax).optional().describe('At least this tidy (1-5)'),
+  "smoking": zod.enum(['no', 'outside']).optional().describe('The most smoking I accept'),
+  "guests": zod.enum(['rarely', 'sometimes']).optional().describe('The most guests I accept'),
+  "quietStudy": zod.coerce.boolean().default(searchRoommatesQueryQuietStudyDefault).describe('Wants a quiet place to study'),
+  "noPets": zod.coerce.boolean().default(searchRoommatesQueryNoPetsDefault).describe('Wants no pets'),
   "limit": zod.coerce.number().int().min(1).max(searchRoommatesQueryLimitMax).default(searchRoommatesQueryLimitDefault),
   "offset": zod.coerce.number().int().min(searchRoommatesQueryOffsetMin).max(searchRoommatesQueryOffsetMax).default(searchRoommatesQueryOffsetDefault)
 })
@@ -878,8 +909,75 @@ export const SearchRoommatesResponse = zod.object({
 
 
 /**
+ * Returns only two numbers, never names or profiles. Signed-in students only count people they could be matched with.
+ * @summary How many students are looking for a roommate (counts only; open to guests)
+ */
+export const previewRoommatesQueryBudgetMinMin = 0;
+export const previewRoommatesQueryBudgetMinMax = 100000000;
+
+export const previewRoommatesQueryBudgetMaxMin = 0;
+export const previewRoommatesQueryBudgetMaxMax = 100000000;
+
+
+export const previewRoommatesQueryAreaIdsMax = 10;
+
+
+export const previewRoommatesQueryMinCleanlinessMax = 5;
+
+export const previewRoommatesQueryNoPetsDefault = false;
+
+export const PreviewRoommatesQueryParams = zod.object({
+  "situation": zod.enum(['have_place', 'need_place']).optional(),
+  "budgetMin": zod.coerce.number().int().min(previewRoommatesQueryBudgetMinMin).max(previewRoommatesQueryBudgetMinMax).optional(),
+  "budgetMax": zod.coerce.number().int().min(previewRoommatesQueryBudgetMaxMin).max(previewRoommatesQueryBudgetMaxMax).optional(),
+  "areaIds": zod.array(zod.coerce.number().int().min(1)).max(previewRoommatesQueryAreaIdsMax).optional().describe('Neighborhoods I\'d like to live in for this search'),
+  "universityId": zod.coerce.number().int().min(1).optional(),
+  "sleepSchedule": zod.enum(['early', 'late']).optional().describe('Wanted sleep schedule'),
+  "minCleanliness": zod.coerce.number().int().min(1).max(previewRoommatesQueryMinCleanlinessMax).optional().describe('At least this tidy (1-5)'),
+  "smoking": zod.enum(['no', 'outside']).optional().describe('The most smoking I accept'),
+  "guests": zod.enum(['rarely', 'sometimes']).optional().describe('The most guests I accept'),
+  "noPets": zod.coerce.boolean().default(previewRoommatesQueryNoPetsDefault).describe('Wants no pets')
+})
+
+export const PreviewRoommatesResponse = zod.object({
+  "activeStudents": zod.number().int().describe('Students with an active roommate profile'),
+  "matching": zod.number().int().describe('How many of them fit the criteria')
+})
+
+
+/**
+ * Accepts the same search criteria as searchRoommates so the score matches the results card.
  * @summary One student's roommate profile and how well you match
  */
+export const getRoommateQueryBudgetMinMin = 0;
+export const getRoommateQueryBudgetMinMax = 100000000;
+
+export const getRoommateQueryBudgetMaxMin = 0;
+export const getRoommateQueryBudgetMaxMax = 100000000;
+
+
+export const getRoommateQueryAreaIdsMax = 10;
+
+export const getRoommateQuerySameUniversityDefault = false;
+export const getRoommateQueryMinCleanlinessMax = 5;
+
+export const getRoommateQueryQuietStudyDefault = false;
+export const getRoommateQueryNoPetsDefault = false;
+
+export const GetRoommateQueryParams = zod.object({
+  "mySituation": zod.enum(['have_place', 'need_place']).optional().describe('My situation for this search'),
+  "budgetMin": zod.coerce.number().int().min(getRoommateQueryBudgetMinMin).max(getRoommateQueryBudgetMinMax).optional(),
+  "budgetMax": zod.coerce.number().int().min(getRoommateQueryBudgetMaxMin).max(getRoommateQueryBudgetMaxMax).optional(),
+  "areaIds": zod.array(zod.coerce.number().int().min(1)).max(getRoommateQueryAreaIdsMax).optional().describe('Neighborhoods I\'d like to live in for this search'),
+  "sameUniversity": zod.coerce.boolean().default(getRoommateQuerySameUniversityDefault).describe('Only students at my university'),
+  "sleepSchedule": zod.enum(['early', 'late']).optional().describe('Wanted sleep schedule'),
+  "minCleanliness": zod.coerce.number().int().min(1).max(getRoommateQueryMinCleanlinessMax).optional().describe('At least this tidy (1-5)'),
+  "smoking": zod.enum(['no', 'outside']).optional().describe('The most smoking I accept'),
+  "guests": zod.enum(['rarely', 'sometimes']).optional().describe('The most guests I accept'),
+  "quietStudy": zod.coerce.boolean().default(getRoommateQueryQuietStudyDefault).describe('Wants a quiet place to study'),
+  "noPets": zod.coerce.boolean().default(getRoommateQueryNoPetsDefault).describe('Wants no pets')
+})
+
 export const getRoommateResponseScoreMin = 0;
 export const getRoommateResponseScoreMax = 100;
 

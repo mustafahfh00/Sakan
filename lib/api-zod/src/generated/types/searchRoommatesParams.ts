@@ -5,9 +5,23 @@
  * Sakan student housing API
  * OpenAPI spec version: 0.1.0
  */
+import type { AreaIdsParameter } from './areaIdsParameter';
+import type { CriteriaBudgetMaxParameter } from './criteriaBudgetMaxParameter';
+import type { CriteriaBudgetMinParameter } from './criteriaBudgetMinParameter';
+import type { MinCleanlinessParameter } from './minCleanlinessParameter';
+import type { MySituationParameter } from './mySituationParameter';
+import type { NoPetsParameter } from './noPetsParameter';
+import type { QuietStudyParameter } from './quietStudyParameter';
+import type { SameUniversityParameter } from './sameUniversityParameter';
 import type { Situation } from './situation';
+import type { WantedGuestsParameter } from './wantedGuestsParameter';
+import type { WantedSleepParameter } from './wantedSleepParameter';
+import type { WantedSmokingParameter } from './wantedSmokingParameter';
 
 export type SearchRoommatesParams = {
+/**
+ * Only people in this situation
+ */
 situation?: Situation;
 /**
  * @minimum 1
@@ -18,6 +32,56 @@ neighborhoodId?: number;
  * @maximum 100
  */
 minScore?: number;
+/**
+ * My situation for this search
+ */
+mySituation?: MySituationParameter;
+/**
+ * @minimum 0
+ * @maximum 100000000
+ */
+budgetMin?: CriteriaBudgetMinParameter;
+/**
+ * @minimum 0
+ * @maximum 100000000
+ */
+budgetMax?: CriteriaBudgetMaxParameter;
+/**
+ * Neighborhoods I'd like to live in for this search
+ * @maxItems 10
+ * @items.minimum 1
+ */
+areaIds?: AreaIdsParameter;
+/**
+ * Only students at my university
+ */
+sameUniversity?: SameUniversityParameter;
+/**
+ * Wanted sleep schedule
+ */
+sleepSchedule?: WantedSleepParameter;
+/**
+ * At least this tidy (1-5)
+ * @minimum 1
+ * @maximum 5
+ */
+minCleanliness?: MinCleanlinessParameter;
+/**
+ * The most smoking I accept
+ */
+smoking?: WantedSmokingParameter;
+/**
+ * The most guests I accept
+ */
+guests?: WantedGuestsParameter;
+/**
+ * Wants a quiet place to study
+ */
+quietStudy?: QuietStudyParameter;
+/**
+ * Wants no pets
+ */
+noPets?: NoPetsParameter;
 /**
  * @minimum 1
  * @maximum 50

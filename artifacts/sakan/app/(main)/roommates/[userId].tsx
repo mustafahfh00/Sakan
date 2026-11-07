@@ -11,7 +11,10 @@ import {
   useGetRoommate,
   type RoommateProfile,
 } from '@workspace/api-client-react';
+import { RequireAuth } from '@/components/AuthGate';
 import { PrimaryButton } from '@/components/PrimaryButton';
+import { useSearch } from '@/contexts/SearchContext';
+import { roommateParams } from '@/utils/search';
 import { ReportSheet } from '@/components/ReportSheet';
 import { initials, scoreColor } from '@/components/RoommateCard';
 import { useColors } from '@/hooks/useColors';
@@ -21,14 +24,27 @@ import { getErrorMessage } from '@/utils/errors';
 /**
  * ROOMMATE DETAILS SCREEN (/roommates/<userId>): another student's roommate profile,
  * our compatibility score, the reasons (what fits ✓ and what clashes ✗), a side-by-side
- * comparison of habits, and a "Message" button.
+ * comparison of habits, and a "Message" button. Uses the current search's criteria (SearchContext),
+ * so the score matches the results card. Needs an account (others' profiles are never public).
  */
 export default function RoommateDetailScreen() {
+  const { t } = useTranslation();
+  return (
+    <RequireAuth icon="users" reason={t('gate.reason.seeRoommates')}>
+      <RoommateDetail />
+    </RequireAuth>
+  );
+}
+
+function RoommateDetail() {
   const { userId } = useLocalSearchParams<{ userId: string }>();
   const { t } = useTranslation();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const match = useGetRoommate(userId, { query: { queryKey: getGetRoommateQueryKey(userId), retry: false } });
+  // The same criteria as the results list, so the score here is the one on the card.
+  const { roommate } = useSearch();
+  const { situation: _onlyForTheList, ...criteria } = roommateParams(roommate);
+  const match = useGetRoommate(userId, criteria, { query: { queryKey: getGetRoommateQueryKey(userId, criteria), retry: false } });
   const mine = useGetMyRoommateProfile({ query: { queryKey: getGetMyRoommateProfileQueryKey(), retry: false } });
   const chat = useOpenChat();
   const [reporting, setReporting] = useState(false);

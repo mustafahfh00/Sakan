@@ -382,6 +382,8 @@ class ListingSearchParams(BaseModel):
     universityId: UniversityId | None = None
     maxDistanceKm: Annotated[float, Field(gt=0, le=50)] | None = None
     availableBy: dt.date | None = None
+    # ?amenities=AC&amenities=parking → only listings that have ALL of them.
+    amenities: Annotated[list[Amenity], Field(max_length=9)] | None = None
     sort: SortOrder = "newest"
     limit: Annotated[int, Field(ge=1, le=50)] = 20
     offset: Annotated[int, Field(ge=0, le=10_000)] = 0
@@ -520,13 +522,60 @@ class RoommatePage(BaseModel):
     offset: int
 
 
-# GET /api/roommates?... — optional filters for the roommate search.
-class RoommateSearchParams(BaseModel):
-    situation: Situation | None = None
+# The criteria of ONE roommate search (all optional). They are never saved: the same student can
+# search with a different budget or area tomorrow without touching their roommate profile.
+#   - mySituation, budgetMin/budgetMax, areaIds replace the matching values of my profile for this
+#     search only (they change the score, not the profile).
+#   - the "wanted" traits (sleepSchedule ... noPets) describe what I want in a roommate: people who
+#     clearly clash with them are hidden, and these traits count double in the score.
+class RoommateCriteria(BaseModel):
+    mySituation: Situation | None = None
+    budgetMin: Budget | None = None
+    budgetMax: Budget | None = None
+    areaIds: Annotated[list[NeighborhoodId], Field(max_length=10)] | None = None
+    sameUniversity: bool = False
+    sleepSchedule: Literal["early", "late"] | None = None
+    minCleanliness: Annotated[int, Field(ge=1, le=5)] | None = None
+    smoking: Literal["no", "outside"] | None = None  # the most smoking I accept
+    guests: Literal["rarely", "sometimes"] | None = None  # the most guests I accept
+    quietStudy: bool = False
+    noPets: bool = False
+
+    @model_validator(mode="after")
+    def _budget_order(self) -> "RoommateCriteria":
+        if self.budgetMin is not None and self.budgetMax is not None and self.budgetMax < self.budgetMin:
+            raise ValueError("Maximum budget can't be less than minimum budget.")
+        return self
+
+
+# GET /api/roommates?... — optional filters for the roommate search + this search's criteria.
+class RoommateSearchParams(RoommateCriteria):
+    situation: Situation | None = None  # only show people in this situation
     neighborhoodId: NeighborhoodId | None = None
     minScore: Annotated[int, Field(ge=0, le=100)] | None = None
     limit: Annotated[int, Field(ge=1, le=50)] = 20
     offset: Annotated[int, Field(ge=0, le=10_000)] = 0
+
+
+# GET /api/roommates/preview?... — PUBLIC counts for guests and students without a profile.
+# Only numbers come back, never names or profiles.
+class RoommatePreviewParams(BaseModel):
+    situation: Situation | None = None
+    budgetMin: Budget | None = None
+    budgetMax: Budget | None = None
+    areaIds: Annotated[list[NeighborhoodId], Field(max_length=10)] | None = None
+    universityId: UniversityId | None = None
+    # The same "wanted" traits as RoommateCriteria: people who'd be hidden as dealbreakers aren't counted.
+    sleepSchedule: Literal["early", "late"] | None = None
+    minCleanliness: Annotated[int, Field(ge=1, le=5)] | None = None
+    smoking: Literal["no", "outside"] | None = None
+    guests: Literal["rarely", "sometimes"] | None = None
+    noPets: bool = False
+
+
+class RoommatePreview(BaseModel):
+    activeStudents: int  # students with an active roommate profile
+    matching: int  # how many of them fit the criteria
 
 
 # ---------------------------------------------------------------- messaging

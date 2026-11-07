@@ -4,28 +4,34 @@
     PUT    /api/me/roommate-profile → create or update it (students only)
     DELETE /api/me/roommate-profile → delete it
     GET    /api/roommates           → compatible students, best match first (Roommates tab)
+    GET    /api/roommates/preview   → PUBLIC: only HOW MANY students fit (for guests / no profile yet)
     GET    /api/roommates/{userId}  → one student + how well we match
 
-The score itself is calculated in app/matching.py.
+The score itself is calculated in app/matching.py. The search and detail endpoints accept the
+criteria of the current search (RoommateCriteria): they change the ranking and the score for that
+search only and are never written to anyone's profile.
 """
 
 import uuid
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Query, Response
-from sqlalchemy import and_, delete, exists, or_, select
+from sqlalchemy import and_, delete, exists, false, func, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 
 from .. import models as m
-from ..dependencies import CurrentUserId, SessionDep
+from ..dependencies import CurrentUserId, OptionalUserId, SessionDep
 from ..errors import ApiError, error_responses
-from ..matching import compatibility
+from ..matching import Wanted, compatibility
 from ..profiles import active_user
 from ..schemas import (
     NeighborhoodRef,
+    RoommateCriteria,
     RoommateMatch,
     RoommatePage,
     RoommatePerson,
+    RoommatePreview,
+    RoommatePreviewParams,
     RoommateProfile,
     RoommateProfileInput,
     RoommateSearchParams,
@@ -103,10 +109,35 @@ def _profile_out(profile: m.RoommateProfile, refs: dict[int, NeighborhoodRef]) -
     )
 
 
+# This search's criteria (API names) → the Wanted object the matching code understands.
+def _wanted(criteria: RoommateCriteria) -> Wanted:
+    return Wanted(
+        situation=criteria.mySituation,
+        budget_min=criteria.budgetMin,
+        budget_max=criteria.budgetMax,
+        area_ids=criteria.areaIds,
+        sleep_schedule=criteria.sleepSchedule,
+        min_cleanliness=criteria.minCleanliness,
+        smoking=criteria.smoking,
+        guests=criteria.guests,
+        quiet_study=criteria.quietStudy,
+        no_pets=criteria.noPets,
+    )
+
+
 # Compares ME with one other student (matching.compatibility) and builds the result card.
-def _match_out(me: m.RoommateProfile, my_university: int | None, row: Any, refs: dict[int, NeighborhoodRef]) -> RoommateMatch:
+# Returns None when the other student clashes with something this search asked for (a dealbreaker),
+# unless `keep_dealbreakers` (the detail page still opens, it just shows the clash).
+def _match_out(
+    me: m.RoommateProfile, my_university: int | None, row: Any, refs: dict[int, NeighborhoodRef],
+    wanted: Wanted | None = None, keep_dealbreakers: bool = False,
+) -> RoommateMatch | None:
     other: m.RoommateProfile = row.RoommateProfile
-    result = compatibility(me, other, same_university=my_university is not None and my_university == row.university_id)
+    result = compatibility(
+        me, other, same_university=my_university is not None and my_university == row.university_id, wanted=wanted
+    )
+    if result.dealbreakers and not keep_dealbreakers:
+        return None
     return RoommateMatch(
         user=RoommatePerson(
             id=row.u_id, fullName=row.full_name, gender=row.gender, universityId=row.university_id,
@@ -202,9 +233,11 @@ async def delete_my_roommate_profile(user_id: CurrentUserId, session: SessionDep
 
 
 # SEARCH ROOMMATES (Roommates tab):
-#  1) I need a roommate profile first (to compare with).
+#  1) I need a roommate profile first (to compare with — it holds my own habits).
 #  2) Find active profiles of other students: same gender, not banned, not blocked.
-#  3) Calculate the compatibility score with each one.
+#     (+ this search's filters: their situation, an area they like, same university)
+#  3) Calculate the compatibility score with each one, using this search's criteria.
+#     People who clash with a trait I asked for are left out.
 #  4) Sort best match first, and return one page.
 @router.get(
     "/roommates",
@@ -233,10 +266,14 @@ async def search_roommates(
         query = query.where(m.RoommateProfile.situation == params.situation)
     if params.neighborhoodId is not None:
         query = query.where(m.RoommateProfile.preferred_neighborhood_ids.any(params.neighborhoodId))
+    if params.sameUniversity:
+        # Without a university of my own there is nobody "at my university".
+        query = query.where(m.User.university_id == viewer.university_id if viewer.university_id is not None else false())
 
     rows = (await session.execute(query.limit(1000))).all()
     refs = await _neighborhood_refs(session, {i for r in rows for i in r.RoommateProfile.preferred_neighborhood_ids})
-    matches = [_match_out(me, viewer.university_id, row, refs) for row in rows]
+    wanted = _wanted(params)
+    matches = [match for row in rows if (match := _match_out(me, viewer.university_id, row, refs, wanted)) is not None]
     if params.minScore is not None:
         matches = [match for match in matches if match.score >= params.minScore]
     matches.sort(key=lambda match: (-match.score, -match.profile.updatedAt.timestamp()))
@@ -249,14 +286,81 @@ async def search_roommates(
     )
 
 
+# HOW MANY students fit (PUBLIC): lets guests and students without a roommate profile see that the
+# finder is worth joining, WITHOUT revealing anyone. Only two numbers come back.
+# Signed-in students only count people they could actually be matched with (same gender, not blocked).
+@router.get(
+    "/roommates/preview",
+    operation_id="previewRoommates",
+    summary="How many students are looking for a roommate (counts only; open to guests)",
+    responses=error_responses(400, 401, 403),
+)
+async def preview_roommates(
+    params: Annotated[RoommatePreviewParams, Query()], user_id: OptionalUserId, session: SessionDep
+) -> RoommatePreview:
+    # Declared before /roommates/{userId} so "preview" isn't read as an id.
+    base = (
+        select(func.count())
+        .select_from(m.RoommateProfile)
+        .join(m.User, m.User.id == m.RoommateProfile.user_id)
+        .where(m.RoommateProfile.is_active.is_(True), m.User.role == "student", m.User.is_banned.is_(False))
+    )
+    if user_id is not None:
+        viewer = await active_user(session, user_id)
+        my_gender = await session.scalar(select(m.User.gender).where(m.User.id == viewer.id))
+        base = base.where(m.User.id != viewer.id, m.User.gender == my_gender, _not_blocked(viewer.id))
+
+    matching = base
+    if params.situation:
+        matching = matching.where(m.RoommateProfile.situation == params.situation)
+    # Budget ranges overlap (a missing end means "no limit").
+    if params.budgetMin is not None:
+        matching = matching.where(m.RoommateProfile.budget_max >= params.budgetMin)
+    if params.budgetMax is not None:
+        matching = matching.where(m.RoommateProfile.budget_min <= params.budgetMax)
+    # Likes one of my areas, or has no area preference at all.
+    if params.areaIds:
+        matching = matching.where(
+            or_(
+                m.RoommateProfile.preferred_neighborhood_ids.overlap(params.areaIds),
+                func.cardinality(m.RoommateProfile.preferred_neighborhood_ids) == 0,
+            )
+        )
+    if params.universityId is not None:
+        matching = matching.where(m.User.university_id == params.universityId)
+    # Leave out the people the real search would hide as dealbreakers (same rules as matching.py),
+    # so the number a guest sees is the number of matches they get after signing up.
+    profile = m.RoommateProfile
+    if params.smoking == "no":
+        matching = matching.where(profile.smoking == "no")
+    elif params.smoking == "outside":
+        matching = matching.where(profile.smoking != "yes")
+    if params.sleepSchedule:
+        matching = matching.where(profile.sleep_schedule != ("late" if params.sleepSchedule == "early" else "early"))
+    if params.minCleanliness:
+        matching = matching.where(profile.cleanliness >= params.minCleanliness - 1)
+    if params.guests == "rarely":
+        matching = matching.where(profile.guests != "often")
+    if params.noPets:
+        matching = matching.where(profile.pets == "no")
+
+    return RoommatePreview(
+        activeStudents=await session.scalar(base) or 0,
+        matching=await session.scalar(matching) or 0,
+    )
+
+
 # ONE ROOMMATE'S PAGE: their profile + our score and reasons (same rules as the search).
+# Accepts the same criteria as the search, so the score here matches the one on the results card.
 @router.get(
     "/roommates/{userId}",
     operation_id="getRoommate",
     summary="One student's roommate profile and how well you match",
     responses=error_responses(400, 401, 404),
 )
-async def get_roommate(userId: uuid.UUID, user_id: CurrentUserId, session: SessionDep) -> RoommateMatch:
+async def get_roommate(
+    userId: uuid.UUID, criteria: Annotated[RoommateCriteria, Query()], user_id: CurrentUserId, session: SessionDep
+) -> RoommateMatch:
     viewer = await active_user(session, user_id)
     me = await _my_profile(session, viewer.id)
     if me is None:
@@ -278,4 +382,6 @@ async def get_roommate(userId: uuid.UUID, user_id: CurrentUserId, session: Sessi
     if row is None:
         raise NOT_FOUND
     refs = await _neighborhood_refs(session, set(row.RoommateProfile.preferred_neighborhood_ids))
-    return _match_out(me, viewer.university_id, row, refs)
+    match = _match_out(me, viewer.university_id, row, refs, _wanted(criteria), keep_dealbreakers=True)
+    assert match is not None
+    return match

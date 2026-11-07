@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { profileUpdateSchema, type ProfileUpdateInput } from '@workspace/api-zod';
+import { openAuth } from '@/components/AuthGate';
 import { FormField } from '@/components/FormField';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { useAuth } from '@/contexts/AuthContext';
@@ -25,12 +26,15 @@ import { getErrorMessage } from '@/utils/errors';
 /**
  * PROFILE TAB: my details (can be edited), and links to: My listings, Roommate profile,
  * Blocked users, Feedback, and the Admin panel (only for admins). Also the Sign out button.
+ * Guests see what an account adds, with Create account / Log in.
+ * Search preferences do NOT live here: each search has its own criteria (contexts/SearchContext.tsx).
  */
 export default function ProfileTab() {
   const { t } = useTranslation();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const {
+    token,
     user,
     isLoadingProfile,
     profileError,
@@ -87,10 +91,46 @@ export default function ProfileTab() {
       cancelLabel: t('common.cancel'),
       destructive: true,
       onConfirm: () => {
-        void signOut().then(() => router.replace('/(auth)/login'));
+        // You stay in the app as a guest (browsing keeps working); nothing forces you to the login screen.
+        void signOut().then(() => router.replace('/(tabs)'));
       },
     });
   };
+
+  // Guests: what an account adds, and the way to make one. Browsing doesn't need it.
+  if (!token) {
+    return (
+      <SafeAreaView className="flex-1 bg-sand" edges={['top', 'left', 'right']}>
+        <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 18) + 94 }]}>
+          <View>
+            <Text style={[styles.eyebrow, { color: colors.mutedForeground }]}>SAKAN · SULAIMANI</Text>
+            <Text style={[styles.heading, { color: colors.foreground }]}>{t('profile.title')}</Text>
+          </View>
+          <View testID="guest-profile" style={[styles.identityCard, { backgroundColor: colors.primary, borderRadius: colors.radius + 10 }]}>
+            <View style={[styles.avatar, { backgroundColor: colors.accent }]}>
+              <Feather name="compass" size={22} color={colors.accentForeground} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.identityName, { color: colors.primaryForeground }]}>{t('profile.guestTitle')}</Text>
+              <Text style={[styles.identityEmail, { color: colors.primaryForeground }]}>{t('profile.guestBody')}</Text>
+            </View>
+          </View>
+          <View style={[styles.detailsCard, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius + 6 }]}>
+            {(['message-circle', 'users', 'plus-square', 'star'] as const).map((icon, index) => (
+              <DetailRow key={icon} icon={icon} label={t(`profile.guestBenefit${index + 1}Title`)} value={t(`profile.guestBenefit${index + 1}`)} last={index === 3} />
+            ))}
+          </View>
+          <PrimaryButton testID="profile-register" title={t('gate.createAccount')} icon="user-plus"
+            onPress={() => openAuth('register', { returnTo: '/profile' })} />
+          <Pressable testID="profile-login" accessibilityRole="button" onPress={() => openAuth('login', { returnTo: '/profile' })}
+            style={[styles.cancelButton, { borderColor: colors.border }]}>
+            <Text style={[styles.cancelText, { color: colors.primary }]}>{t('gate.haveAccount')}</Text>
+          </Pressable>
+          <Text style={[styles.footerNote, { color: colors.mutedForeground }]}>{t('gate.free')}</Text>
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
 
   if (isLoadingProfile || !user) {
     if (profileError) {

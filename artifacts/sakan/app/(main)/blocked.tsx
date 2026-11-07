@@ -1,3 +1,4 @@
+import { RequireAuth } from '@/components/AuthGate';
 import { useQueryClient } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +7,7 @@ import { getGetBlockedUsersQueryKey, useGetBlockedUsers, useUnblockUser } from '
 import { useColors } from '@/hooks/useColors';
 
 /** BLOCKED USERS SCREEN: people I blocked (GET /api/blocks), each with an "Unblock" button. */
-export default function BlockedScreen() {
+function BlockedScreen() {
   const { t } = useTranslation();
   const colors = useColors();
   const queryClient = useQueryClient();
@@ -54,3 +55,13 @@ const styles = StyleSheet.create({
   action: { fontFamily: 'Inter_700Bold', fontSize: 13 },
   empty: { fontFamily: 'Inter_500Medium', fontSize: 13, textAlign: 'center', marginTop: 30 },
 });
+
+// Needs an account: guests see why (components/AuthGate.tsx) instead of this screen.
+export default function BlockedScreenGate() {
+  const { t } = useTranslation();
+  return (
+    <RequireAuth icon="slash" title={t('profile.blocked')} reason={t('gate.reason.account')}>
+      <BlockedScreen />
+    </RequireAuth>
+  );
+}

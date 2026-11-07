@@ -1,11 +1,11 @@
 """Listing endpoints. The heavy logic lives in app/listings.py; these functions mostly check
 who you are, check permissions, and call it.
 
-    GET    /api/listings                     → search (Listings tab)
+    GET    /api/listings                     → search (Homes tab) — open to guests
     POST   /api/listings                     → post a new listing
     GET    /api/me/listings                  → my listings
     GET    /api/listings/recommended         → "Recommended for you" (Home)
-    GET    /api/listings/{id}                → one listing's page
+    GET    /api/listings/{id}                → one listing's page — open to guests (private details hidden)
     PATCH  /api/listings/{id}                → edit (owner/admin only)
     POST   /api/listings/{id}/confirm        → "still available" (owner/admin only)
     DELETE /api/listings/{id}                → remove (owner/admin only)
@@ -19,7 +19,7 @@ from fastapi import APIRouter, Query, Response
 from sqlalchemy import delete, func, insert, select, update
 
 from .. import listings
-from ..dependencies import CurrentUserId, SessionDep
+from ..dependencies import CurrentUserId, OptionalUserId, SessionDep
 from ..errors import error_responses
 from ..models import Listing, ListingPhoto, RoommateProfile, User
 from ..profiles import active_user
@@ -38,18 +38,21 @@ router = APIRouter(tags=["listings"])
 
 
 # SEARCH LISTINGS: the filters come from the address (?type=...&maxRent=...), checked by
-# ListingSearchParams. You must be logged in and not banned.
+# ListingSearchParams. PUBLIC: guests can browse too. A signed-in user must not be banned.
+# Search results never contain private details (no phone numbers, and exact pins only
+# when the owner chose to share them — see listings.public_location).
 @router.get(
     "/listings",
     operation_id="searchListings",
-    summary="Search active listings",
-    responses=error_responses(400, 401),
+    summary="Search active listings (open to guests)",
+    responses=error_responses(400, 401, 403),
 )
 async def search_listings(
-    params: Annotated[ListingSearchParams, Query()], user_id: CurrentUserId, session: SessionDep
+    params: Annotated[ListingSearchParams, Query()], user_id: OptionalUserId, session: SessionDep
 ) -> ListingPage:
-    await active_user(session, user_id)
-    return await listings.search(session, params)
+    if user_id is not None:
+        await active_user(session, user_id)
+    return await listings.search(session, params, guest=user_id is None)
 
 
 # POST A NEW LISTING: check the neighborhood and photos, insert the listing and its photos,
@@ -106,14 +109,15 @@ async def get_recommended_listings(user_id: CurrentUserId, session: SessionDep) 
 
 
 # ONE LISTING'S PAGE (visibility rules are in listings.detail).
+# PUBLIC: guests see active listings, but never the owner's phone, surname or exact pin.
 @router.get(
     "/listings/{listingId}",
     operation_id="getListing",
-    summary="Get one listing",
+    summary="Get one listing (open to guests, with private details hidden)",
     responses=error_responses(401, 403, 404),
 )
-async def get_listing(listingId: uuid.UUID, user_id: CurrentUserId, session: SessionDep) -> ListingDetail:
-    viewer = await active_user(session, user_id)
+async def get_listing(listingId: uuid.UUID, user_id: OptionalUserId, session: SessionDep) -> ListingDetail:
+    viewer = await active_user(session, user_id) if user_id is not None else None
     return await listings.detail(session, listingId, viewer)
 
 

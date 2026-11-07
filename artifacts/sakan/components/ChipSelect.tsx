@@ -29,6 +29,7 @@ function Chip({
       testID={testID}
       accessibilityRole={multiple ? 'checkbox' : 'radio'}
       accessibilityState={{ checked: selected }}
+      aria-checked={selected}
       onPress={onPress}
       style={[
         styles.chip,

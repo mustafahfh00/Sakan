@@ -184,8 +184,10 @@ paths:
     get:
       operationId: searchListings
       tags: [listings]
-      summary: Search active listings
+      summary: Search active listings (open to guests)
+      description: Guests may search without a token; their results always show approximate locations.
       security:
+        - {}
         - bearerAuth: []
       parameters:
         - { name: q, in: query, required: false, schema: { type: string, maxLength: 100 } }
@@ -213,6 +215,13 @@ paths:
           required: false
           description: Only listings available on or before this date
           schema: { type: string, format: date }
+        - name: amenities
+          in: query
+          required: false
+          description: Only listings that have ALL of these amenities
+          style: form
+          explode: true
+          schema: { type: array, maxItems: 9, items: { $ref: "#/components/schemas/Amenity" } }
         - name: sort
           in: query
           required: false
@@ -297,8 +306,12 @@ paths:
     get:
       operationId: getListing
       tags: [listings]
-      summary: Get one listing
+      summary: Get one listing (open to guests, with private details hidden)
+      description: >-
+        Guests see active listings only, the owner's first name, no phone number and an
+        approximate location.
       security:
+        - {}
         - bearerAuth: []
       responses:
         "200":
@@ -467,12 +480,26 @@ paths:
       operationId: searchRoommates
       tags: [roommates]
       summary: Compatible roommates, best match first
+      description: >-
+        The criteria parameters (mySituation ... noPets) belong to THIS search only and are never
+        saved to the profile. People who clash with a wanted trait are left out.
       security:
         - bearerAuth: []
       parameters:
-        - { name: situation, in: query, required: false, schema: { $ref: "#/components/schemas/Situation" } }
+        - { name: situation, in: query, required: false, description: Only people in this situation, schema: { $ref: "#/components/schemas/Situation" } }
         - { name: neighborhoodId, in: query, required: false, schema: { type: integer, minimum: 1 } }
         - { name: minScore, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 100 } }
+        - $ref: "#/components/parameters/MySituation"
+        - $ref: "#/components/parameters/CriteriaBudgetMin"
+        - $ref: "#/components/parameters/CriteriaBudgetMax"
+        - $ref: "#/components/parameters/AreaIds"
+        - $ref: "#/components/parameters/SameUniversity"
+        - $ref: "#/components/parameters/WantedSleep"
+        - $ref: "#/components/parameters/MinCleanliness"
+        - $ref: "#/components/parameters/WantedSmoking"
+        - $ref: "#/components/parameters/WantedGuests"
+        - $ref: "#/components/parameters/QuietStudy"
+        - $ref: "#/components/parameters/NoPets"
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
         - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
       responses:
@@ -482,7 +509,40 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/RoommatePage" }
         "400":
-          description: You need a roommate profile first
+          description: You need a roommate profile first, or invalid criteria
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+  /roommates/preview:
+    get:
+      operationId: previewRoommates
+      tags: [roommates]
+      summary: How many students are looking for a roommate (counts only; open to guests)
+      description: >-
+        Returns only two numbers, never names or profiles. Signed-in students only count people
+        they could be matched with.
+      security:
+        - {}
+        - bearerAuth: []
+      parameters:
+        - { name: situation, in: query, required: false, schema: { $ref: "#/components/schemas/Situation" } }
+        - $ref: "#/components/parameters/CriteriaBudgetMin"
+        - $ref: "#/components/parameters/CriteriaBudgetMax"
+        - $ref: "#/components/parameters/AreaIds"
+        - { name: universityId, in: query, required: false, schema: { type: integer, minimum: 1 } }
+        - $ref: "#/components/parameters/WantedSleep"
+        - $ref: "#/components/parameters/MinCleanliness"
+        - $ref: "#/components/parameters/WantedSmoking"
+        - $ref: "#/components/parameters/WantedGuests"
+        - $ref: "#/components/parameters/NoPets"
+      responses:
+        "200":
+          description: Counts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RoommatePreview" }
+        "400":
+          description: Invalid criteria
           content:
             application/json:
               schema: { $ref: "#/components/schemas/ErrorEnvelope" }
@@ -493,8 +553,21 @@ paths:
       operationId: getRoommate
       tags: [roommates]
       summary: One student's roommate profile and how well you match
+      description: Accepts the same search criteria as searchRoommates so the score matches the results card.
       security:
         - bearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/MySituation"
+        - $ref: "#/components/parameters/CriteriaBudgetMin"
+        - $ref: "#/components/parameters/CriteriaBudgetMax"
+        - $ref: "#/components/parameters/AreaIds"
+        - $ref: "#/components/parameters/SameUniversity"
+        - $ref: "#/components/parameters/WantedSleep"
+        - $ref: "#/components/parameters/MinCleanliness"
+        - $ref: "#/components/parameters/WantedSmoking"
+        - $ref: "#/components/parameters/WantedGuests"
+        - $ref: "#/components/parameters/QuietStudy"
+        - $ref: "#/components/parameters/NoPets"
       responses:
         "200":
           description: Match
@@ -818,6 +891,36 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  # The criteria of ONE roommate search (shared by searchRoommates, getRoommate and previewRoommates).
+  parameters:
+    MySituation:
+      { name: mySituation, in: query, required: false, description: My situation for this search, schema: { $ref: "#/components/schemas/Situation" } }
+    CriteriaBudgetMin:
+      { name: budgetMin, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 100000000 } }
+    CriteriaBudgetMax:
+      { name: budgetMax, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 100000000 } }
+    AreaIds:
+      name: areaIds
+      in: query
+      required: false
+      description: Neighborhoods I'd like to live in for this search
+      style: form
+      explode: true
+      schema: { type: array, maxItems: 10, items: { type: integer, minimum: 1 } }
+    SameUniversity:
+      { name: sameUniversity, in: query, required: false, description: Only students at my university, schema: { type: boolean, default: false } }
+    WantedSleep:
+      { name: sleepSchedule, in: query, required: false, description: Wanted sleep schedule, schema: { type: string, enum: [early, late] } }
+    MinCleanliness:
+      { name: minCleanliness, in: query, required: false, description: At least this tidy (1-5), schema: { type: integer, minimum: 1, maximum: 5 } }
+    WantedSmoking:
+      { name: smoking, in: query, required: false, description: The most smoking I accept, schema: { type: string, enum: ["no", outside] } }
+    WantedGuests:
+      { name: guests, in: query, required: false, description: The most guests I accept, schema: { type: string, enum: [rarely, sometimes] } }
+    QuietStudy:
+      { name: quietStudy, in: query, required: false, description: Wants a quiet place to study, schema: { type: boolean, default: false } }
+    NoPets:
+      { name: noPets, in: query, required: false, description: Wants no pets, schema: { type: boolean, default: false } }
   schemas:
     HealthStatus:
       type: object
@@ -1268,6 +1371,12 @@ components:
         limit: { type: integer }
         offset: { type: integer }
       required: [items, total, limit, offset]
+    RoommatePreview:
+      type: object
+      properties:
+        activeStudents: { type: integer, description: Students with an active roommate profile }
+        matching: { type: integer, description: How many of them fit the criteria }
+      required: [activeStudents, matching]
     StartConversation:
       type: object
       additionalProperties: false

@@ -1,3 +1,4 @@
+import { RequireAuth } from '@/components/AuthGate';
 import { Feather } from '@expo/vector-icons';
 import { Stack, router } from 'expo-router';
 import { useCallback } from 'react';
@@ -11,7 +12,7 @@ import { useColors } from '@/hooks/useColors';
 import { getErrorMessage } from '@/utils/errors';
 
 /** MY LISTINGS SCREEN: the listings I posted (GET /api/me/listings) + a button to post a new one. */
-export default function MyListingsScreen() {
+function MyListingsScreen() {
   const { t } = useTranslation();
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -68,3 +69,13 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'stretch', gap: 14, paddingTop: 40 },
   emptyText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, textAlign: 'center' },
 });
+
+// Needs an account: guests see why (components/AuthGate.tsx) instead of this screen.
+export default function MyListingsScreenGate() {
+  const { t } = useTranslation();
+  return (
+    <RequireAuth icon="home" title={t('profile.myListings')} reason={t('gate.reason.postListing')}>
+      <MyListingsScreen />
+    </RequireAuth>
+  );
+}

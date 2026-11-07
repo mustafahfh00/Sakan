@@ -112,17 +112,27 @@ def _summary_query(distance: ColumnElement[float] | None) -> Select[Any]:
 
 
 # PRIVACY: decides which location other people see.
-# Exact pin → only if the owner chose to share it, or the viewer is the owner / an admin.
+# Exact pin → only if the owner chose to share it with members, or the viewer is the owner / an admin.
+# Guests (not signed in) never get the exact pin, even if the owner shares it with members.
 # Otherwise → the neighborhood centre, marked "approximate" (the map draws a shaded circle).
-def public_location(listing: Listing, n_lat: float, n_lng: float, privileged: bool = False) -> ListingLocation:
+def public_location(
+    listing: Listing, n_lat: float, n_lng: float, privileged: bool = False, guest: bool = False
+) -> ListingLocation:
     """The exact pin only if the owner shares it (or the viewer owns/moderates it); else the neighborhood centre."""
-    if listing.lat is not None and listing.lng is not None and (listing.show_exact_location or privileged):
+    shared = listing.show_exact_location and not guest
+    if listing.lat is not None and listing.lng is not None and (shared or privileged):
         return ListingLocation(lat=listing.lat, lng=listing.lng, approximate=False)
     return ListingLocation(lat=n_lat, lng=n_lng, approximate=True)
 
 
+# "Lana Ahmed" → "Lana": what guests see of an owner's name.
+def first_name(full_name: str) -> str:
+    return full_name.split()[0] if full_name.split() else full_name
+
+
 # Turns one database row into the fields of a listing card (names the app expects, e.g. rentAmount).
-def _summary_fields(row: Any) -> dict[str, Any]:
+# `guest` = the viewer is not signed in (location is always approximate for them).
+def _summary_fields(row: Any, guest: bool = False) -> dict[str, Any]:
     listing: Listing = row.Listing
     return {
         "id": listing.id,
@@ -138,7 +148,7 @@ def _summary_fields(row: Any) -> dict[str, Any]:
         "neighborhood": {"id": row.n_id, "nameEn": row.n_en, "nameCkb": row.n_ckb, "nameAr": row.n_ar},
         "coverPhotoUrl": row.cover,
         "distanceKm": round(row.distance, 1) if row.distance is not None else None,
-        "location": public_location(listing, row.n_lat, row.n_lng),
+        "location": public_location(listing, row.n_lat, row.n_lng, guest=guest),
         "availableFrom": listing.available_from,
         "status": listing.status,
         "lastConfirmedAt": listing.last_confirmed_at,
@@ -163,7 +173,8 @@ def _escape_like(text: str) -> str:
 
 # SEARCH: builds one SQL query step by step — each filter the user chose adds a WHERE condition.
 # Returns one "page" of results (limit/offset) plus the total count (for endless scrolling).
-async def search(session: AsyncSession, params: ListingSearchParams) -> ListingPage:
+# `guest` = nobody is signed in, so every location is approximate.
+async def search(session: AsyncSession, params: ListingSearchParams, guest: bool = False) -> ListingPage:
     # If a university is chosen, calculate each listing's distance to it.
     distance = None
     if params.universityId is not None:
@@ -205,6 +216,9 @@ async def search(session: AsyncSession, params: ListingSearchParams) -> ListingP
         query = query.where(Listing.neighborhood_id == params.neighborhoodId)
     if params.availableBy is not None:
         query = query.where(Listing.available_from <= params.availableBy)
+    if params.amenities:
+        # The listing must have ALL the chosen amenities (@> = "array contains").
+        query = query.where(Listing.amenities.contains(params.amenities))
     if distance is not None and params.maxDistanceKm is not None:
         query = query.where(distance <= params.maxDistanceKm)
 
@@ -222,7 +236,7 @@ async def search(session: AsyncSession, params: ListingSearchParams) -> ListingP
     rows = (await session.execute(query.order_by(*order, Listing.id).limit(params.limit).offset(params.offset))).all()
 
     return ListingPage(
-        items=[ListingSummary.model_validate(_summary_fields(row)) for row in rows],
+        items=[ListingSummary.model_validate(_summary_fields(row, guest)) for row in rows],
         total=total or 0,
         limit=params.limit,
         offset=params.offset,
@@ -245,11 +259,14 @@ async def my_listings(session: AsyncSession, owner_id: uuid.UUID) -> list[Listin
 #  - removed listings: only admins see them
 #  - hidden listings or banned owners: only the owner/admin
 #  - owner's phone number: only if the owner made it visible
-# and counts one more view (when someone else opens it).
+#  - GUESTS (viewer is None): active listings only, the owner's first name only, no phone,
+#    no exact pin — contacting an owner needs an account
+# and counts one more view (when another signed-in user opens it).
 async def detail(session: AsyncSession, listing_id: uuid.UUID, viewer) -> ListingDetail:  # type: ignore[no-untyped-def]
-    """Full listing as `viewer` (a row from profiles.active_user) is allowed to see it."""
+    """Full listing as `viewer` (a row from profiles.active_user, or None for a guest) is allowed to see it."""
+    guest = viewer is None
     distance = None
-    if viewer.university_id is not None:
+    if viewer is not None and viewer.university_id is not None:
         distance = distance_km(*await university_coordinates(session, viewer.university_id))
 
     row = (
@@ -271,15 +288,17 @@ async def detail(session: AsyncSession, listing_id: uuid.UUID, viewer) -> Listin
         raise LISTING_NOT_FOUND
 
     listing: Listing = row.Listing
-    is_mine = listing.owner_id == viewer.id
-    privileged = is_mine or viewer.role == "admin"
-    if listing.status == "removed" and viewer.role != "admin":
+    is_mine = not guest and listing.owner_id == viewer.id
+    is_admin = not guest and viewer.role == "admin"
+    privileged = is_mine or is_admin
+    if listing.status == "removed" and not is_admin:
         raise LISTING_NOT_FOUND
     if (listing.status == "hidden" or row.owner_banned) and not privileged:
         raise LISTING_NOT_FOUND
 
     view_count = listing.view_count
-    if not is_mine:
+    # Only signed-in visitors count as views, so the number can't be inflated anonymously.
+    if not is_mine and not guest:
         # Increment in SQL so simultaneous views aren't lost.
         await session.execute(
             update(Listing)
@@ -298,11 +317,11 @@ async def detail(session: AsyncSession, listing_id: uuid.UUID, viewer) -> Listin
         )
     ).all()
 
-    location = public_location(listing, row.n_lat, row.n_lng, privileged)
+    location = public_location(listing, row.n_lat, row.n_lng, privileged, guest)
 
     return ListingDetail.model_validate(
         {
-            **_summary_fields(row),
+            **_summary_fields(row, guest),
             "description": listing.description,
             "billsIncluded": listing.bills_included,
             "deposit": listing.deposit,
@@ -314,9 +333,9 @@ async def detail(session: AsyncSession, listing_id: uuid.UUID, viewer) -> Listin
             "photos": [ListingPhotoOut(id=p.id, url=p.url) for p in photos],
             "owner": ListingOwner(
                 id=listing.owner_id,
-                fullName=row.owner_name,
+                fullName=first_name(row.owner_name) if guest else row.owner_name,
                 role=row.owner_role,
-                phone=row.owner_phone if (row.owner_phone_visible or privileged) else None,
+                phone=row.owner_phone if not guest and (row.owner_phone_visible or privileged) else None,
             ),
             "viewCount": view_count,
             "isMine": is_mine,

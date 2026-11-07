@@ -1,3 +1,4 @@
+import { RequireAuth } from '@/components/AuthGate';
 import { Feather } from '@expo/vector-icons';
 import { Stack, router } from 'expo-router';
 import { useState } from 'react';
@@ -12,7 +13,7 @@ import { notify } from '@/utils/dialogs';
 import { getErrorMessage } from '@/utils/errors';
 
 /** FEEDBACK SCREEN: rate the app 1-5 stars + write what to improve → POST /api/feedback. */
-export default function FeedbackScreen() {
+function FeedbackScreen() {
   const { t } = useTranslation();
   const colors = useColors();
   const [rating, setRating] = useState(0);
@@ -73,3 +74,13 @@ const styles = StyleSheet.create({
   stars: { flexDirection: 'row', gap: 10 },
   error: { fontFamily: 'Inter_500Medium', fontSize: 13 },
 });
+
+// Needs an account: guests see why (components/AuthGate.tsx) instead of this screen.
+export default function FeedbackScreenGate() {
+  const { t } = useTranslation();
+  return (
+    <RequireAuth icon="message-square" title={t('profile.feedback')} reason={t('gate.reason.account')}>
+      <FeedbackScreen />
+    </RequireAuth>
+  );
+}

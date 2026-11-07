@@ -131,9 +131,12 @@ def test_unknown_neighborhood(client, owner, listing_payload):
     assert response.json()["error"]["code"] == "INVALID_NEIGHBORHOOD"
 
 
-def test_listings_require_sign_in(client):
-    assert client.get("/api/listings").status_code == 401
+def test_browsing_is_public_but_posting_requires_sign_in(client):
+    # Guests can browse (see tests/test_guest_access.py), but every change needs an account.
+    assert client.get("/api/listings").status_code == 200
     assert client.post("/api/listings", json={}).status_code == 401
+    # A token that is sent but invalid is rejected rather than silently treated as a guest.
+    assert client.get("/api/listings", headers={"Authorization": "Bearer nonsense"}).status_code == 401
 
 
 def test_banned_user_cannot_post(client, owner, listing_payload, db_engine):

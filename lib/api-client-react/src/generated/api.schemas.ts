@@ -721,6 +721,13 @@ export interface RoommatePage {
   offset: number;
 }
 
+export interface RoommatePreview {
+  /** Students with an active roommate profile */
+  activeStudents: number;
+  /** How many of them fit the criteria */
+  matching: number;
+}
+
 export interface StartConversation {
   userId: string;
   /** @nullable */
@@ -984,6 +991,61 @@ export interface ErrorEnvelope {
   error: ErrorEnvelopeError;
 }
 
+export type MySituationParameter = Situation;
+
+export type CriteriaBudgetMinParameter = number;
+
+export type CriteriaBudgetMaxParameter = number;
+
+/**
+ * Neighborhoods I'd like to live in for this search
+ */
+export type AreaIdsParameter = number[];
+
+/**
+ * Only students at my university
+ */
+export type SameUniversityParameter = boolean;
+
+export type WantedSleepParameter = typeof WantedSleepParameter[keyof typeof WantedSleepParameter];
+
+
+export const WantedSleepParameter = {
+  early: 'early',
+  late: 'late',
+} as const;
+
+/**
+ * At least this tidy (1-5)
+ */
+export type MinCleanlinessParameter = number;
+
+export type WantedSmokingParameter = typeof WantedSmokingParameter[keyof typeof WantedSmokingParameter];
+
+
+export const WantedSmokingParameter = {
+  no: 'no',
+  outside: 'outside',
+} as const;
+
+export type WantedGuestsParameter = typeof WantedGuestsParameter[keyof typeof WantedGuestsParameter];
+
+
+export const WantedGuestsParameter = {
+  rarely: 'rarely',
+  sometimes: 'sometimes',
+} as const;
+
+/**
+ * Wants a quiet place to study
+ */
+export type QuietStudyParameter = boolean;
+
+/**
+ * Wants no pets
+ */
+export type NoPetsParameter = boolean;
+
 export type SearchListingsParams = {
 /**
  * @maxLength 100
@@ -1032,6 +1094,11 @@ maxDistanceKm?: number;
  * Only listings available on or before this date
  */
 availableBy?: string;
+/**
+ * Only listings that have ALL of these amenities
+ * @maxItems 9
+ */
+amenities?: Amenity[];
 sort?: SearchListingsSort;
 /**
  * @minimum 1
@@ -1069,6 +1136,9 @@ export type UploadPhotoBody = {
 };
 
 export type SearchRoommatesParams = {
+/**
+ * Only people in this situation
+ */
 situation?: Situation;
 /**
  * @minimum 1
@@ -1080,6 +1150,56 @@ neighborhoodId?: number;
  */
 minScore?: number;
 /**
+ * My situation for this search
+ */
+mySituation?: MySituationParameter;
+/**
+ * @minimum 0
+ * @maximum 100000000
+ */
+budgetMin?: CriteriaBudgetMinParameter;
+/**
+ * @minimum 0
+ * @maximum 100000000
+ */
+budgetMax?: CriteriaBudgetMaxParameter;
+/**
+ * Neighborhoods I'd like to live in for this search
+ * @maxItems 10
+ * @items.minimum 1
+ */
+areaIds?: AreaIdsParameter;
+/**
+ * Only students at my university
+ */
+sameUniversity?: SameUniversityParameter;
+/**
+ * Wanted sleep schedule
+ */
+sleepSchedule?: WantedSleepParameter;
+/**
+ * At least this tidy (1-5)
+ * @minimum 1
+ * @maximum 5
+ */
+minCleanliness?: MinCleanlinessParameter;
+/**
+ * The most smoking I accept
+ */
+smoking?: WantedSmokingParameter;
+/**
+ * The most guests I accept
+ */
+guests?: WantedGuestsParameter;
+/**
+ * Wants a quiet place to study
+ */
+quietStudy?: QuietStudyParameter;
+/**
+ * Wants no pets
+ */
+noPets?: NoPetsParameter;
+/**
  * @minimum 1
  * @maximum 50
  */
@@ -1089,6 +1209,105 @@ limit?: number;
  * @maximum 10000
  */
 offset?: number;
+};
+
+export type PreviewRoommatesParams = {
+situation?: Situation;
+/**
+ * @minimum 0
+ * @maximum 100000000
+ */
+budgetMin?: CriteriaBudgetMinParameter;
+/**
+ * @minimum 0
+ * @maximum 100000000
+ */
+budgetMax?: CriteriaBudgetMaxParameter;
+/**
+ * Neighborhoods I'd like to live in for this search
+ * @maxItems 10
+ * @items.minimum 1
+ */
+areaIds?: AreaIdsParameter;
+/**
+ * @minimum 1
+ */
+universityId?: number;
+/**
+ * Wanted sleep schedule
+ */
+sleepSchedule?: WantedSleepParameter;
+/**
+ * At least this tidy (1-5)
+ * @minimum 1
+ * @maximum 5
+ */
+minCleanliness?: MinCleanlinessParameter;
+/**
+ * The most smoking I accept
+ */
+smoking?: WantedSmokingParameter;
+/**
+ * The most guests I accept
+ */
+guests?: WantedGuestsParameter;
+/**
+ * Wants no pets
+ */
+noPets?: NoPetsParameter;
+};
+
+export type GetRoommateParams = {
+/**
+ * My situation for this search
+ */
+mySituation?: MySituationParameter;
+/**
+ * @minimum 0
+ * @maximum 100000000
+ */
+budgetMin?: CriteriaBudgetMinParameter;
+/**
+ * @minimum 0
+ * @maximum 100000000
+ */
+budgetMax?: CriteriaBudgetMaxParameter;
+/**
+ * Neighborhoods I'd like to live in for this search
+ * @maxItems 10
+ * @items.minimum 1
+ */
+areaIds?: AreaIdsParameter;
+/**
+ * Only students at my university
+ */
+sameUniversity?: SameUniversityParameter;
+/**
+ * Wanted sleep schedule
+ */
+sleepSchedule?: WantedSleepParameter;
+/**
+ * At least this tidy (1-5)
+ * @minimum 1
+ * @maximum 5
+ */
+minCleanliness?: MinCleanlinessParameter;
+/**
+ * The most smoking I accept
+ */
+smoking?: WantedSmokingParameter;
+/**
+ * The most guests I accept
+ */
+guests?: WantedGuestsParameter;
+/**
+ * Wants a quiet place to study
+ */
+quietStudy?: QuietStudyParameter;
+/**
+ * Wants no pets
+ */
+noPets?: NoPetsParameter;
 };
 
 export type GetMessagesParams = {
