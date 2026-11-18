@@ -19,6 +19,8 @@ import {
   searchListings,
   type ListingSummary,
 } from '@workspace/api-client-react';
+import { AppHeader } from '@/components/AppHeader';
+import { HousingWizard } from '@/components/HousingWizard';
 import { LeafletMap, type MapMarker } from '@/components/LeafletMap';
 import { ListingCard } from '@/components/ListingCard';
 import { ListingFiltersSheet } from '@/components/ListingFiltersSheet';
@@ -31,18 +33,20 @@ import { formatRent } from '@/utils/listings';
 import { housingChips, housingParams, removeChip, type CriteriaChip, type HousingCriteria } from '@/utils/search';
 
 /**
- * HOMES TAB (housing results).
- *   No search yet → a guided start ("Answer 4 quick questions") instead of a long list.
+ * FIND APARTMENT TAB — the guided apartment search and its results, both inside the tab (the tab bar
+ * and header stay visible).
+ *   No search yet → the questions (components/HousingWizard.tsx), one per step.
  *   After a search → the criteria as chips at the top (tap one to change just that answer, ✕ to drop
  *   it), how many homes match, and the results as a LIST or on a MAP. "Filters" opens every option at
- *   once for people who want them. The criteria live in SearchContext, not in the profile, so they
- *   stay when you open a listing and come back.
+ *   once for people who want them; "New search" starts the questions again.
+ * The criteria live in SearchContext, not in the profile, so they stay when you open a listing, the
+ * menu or Messages and come back. This tab is independent of the Home feed.
  * Results load 20 at a time; scrolling to the bottom loads the next page ("infinite scroll").
  */
 
 const PAGE_SIZE = 20; // listings per page
 
-export default function ListingsTab() {
+export default function FindApartmentTab() {
   const { t } = useTranslation();
   const colors = useColors();
   const insets = useSafeAreaInsets();
@@ -53,6 +57,8 @@ export default function ListingsTab() {
   const started = search.housingMode !== 'none';
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [mapMode, setMapMode] = useState(false);
+  // The questions are open: a new search (step 1, empty) or changing one answer (that step, editing).
+  const [wizard, setWizard] = useState<{ step: number; editing: boolean } | null>(null);
 
   // The search parameters sent to GET /api/listings. My university only adds the distance to each card.
   const params = useMemo(() => ({ ...housingParams(criteria, user?.universityId), limit: PAGE_SIZE }), [criteria, user?.universityId]);
@@ -72,7 +78,7 @@ export default function ListingsTab() {
   const total = results.data?.pages[0]?.total ?? 0;
   const openListing = useCallback((id: string) => router.push(`/listings/${id}`), []);
   const update = (next: HousingCriteria) => search.setHousing(next, Object.keys(clean(next)).length ? 'guided' : 'browse');
-  const editStep = (chip: CriteriaChip) => (chip.step ? router.push(`/find/home?step=${chip.step}&edit=1`) : setFiltersOpen(true));
+  const editStep = (chip: CriteriaChip) => (chip.step ? setWizard({ step: chip.step, editing: true }) : setFiltersOpen(true));
 
   // Where distances are measured from, when it comes from the profile rather than this search.
   const distanceFromProfile = criteria.where !== 'university' && user?.universityId != null ? places.universityName(user.universityId) : undefined;
@@ -105,27 +111,24 @@ export default function ListingsTab() {
     />
   );
 
-  // ------------------------------------------------------------ no search yet: guided start
-  if (!started) {
+  // ------------------------------------------------------------ the questions
+  if (wizard || !started) {
     return (
       <SafeAreaView className="flex-1 bg-sand" edges={['top', 'left', 'right']}>
-        <ScrollView contentContainerStyle={styles.startPage}>
-          <Text style={[styles.title, { color: colors.foreground }]}>{t('homes.title')}</Text>
-          <View style={[styles.startCard, { backgroundColor: colors.primary }]}>
-            <Feather name="compass" size={28} color={colors.accent} />
-            <Text style={[styles.startTitle, { color: colors.primaryForeground }]}>{t('homes.startTitle')}</Text>
-            <Text style={[styles.startBody, { color: colors.primaryForeground }]}>{t('homes.startBody')}</Text>
-            <Pressable testID="homes-start" accessibilityRole="button" onPress={() => router.push('/find/home')}
-              style={[styles.startButton, { backgroundColor: colors.accent }]}>
-              <Text style={[styles.startButtonText, { color: colors.accentForeground }]}>{t('homes.start')}</Text>
-              <Feather name="arrow-right" size={17} color={colors.accentForeground} />
-            </Pressable>
-          </View>
-          <AltRow testID="homes-assistant" icon="zap" title={t('homes.describe')} body={t('homes.describeBody')}
-            onPress={() => router.navigate('/(tabs)/assistant')} />
-          <AltRow testID="homes-browse-all" icon="list" title={t('homes.browseAll')} body={t('homes.browseAllBody')}
-            onPress={() => search.setHousing({}, 'browse')} />
-        </ScrollView>
+        <AppHeader title={t('tabs.findApartment')} />
+        <HousingWizard
+          // A fresh component for each new search / edit, so it starts from the right answers.
+          key={wizard ? `${wizard.step}-${wizard.editing}` : 'first'}
+          startStep={wizard?.step ?? 1}
+          editing={wizard?.editing ?? false}
+          initial={wizard?.editing ? criteria : {}}
+          onFinish={(next) => {
+            search.setHousing(next, 'guided');
+            setWizard(null);
+          }}
+          // Leaving the questions only makes sense when there are results to go back to.
+          onCancel={started ? () => setWizard(null) : undefined}
+        />
       </SafeAreaView>
     );
   }
@@ -134,17 +137,15 @@ export default function ListingsTab() {
   const header = (
     <View style={styles.header}>
       <View style={styles.titleRow}>
-        <Text style={[styles.title, { color: colors.foreground }]}>{t('homes.title')}</Text>
-        <Pressable testID="homes-new-search" accessibilityRole="button" onPress={() => router.push('/find/home')}
+        <Text style={[styles.label, { color: colors.mutedForeground }]}>
+          {chips.length ? t('homes.yourSearch') : t('homes.allHomes')}
+        </Text>
+        <Pressable testID="homes-new-search" accessibilityRole="button" onPress={() => setWizard({ step: 1, editing: false })}
           style={[styles.newSearch, { borderColor: colors.primary }]}>
           <Feather name="refresh-cw" size={13} color={colors.primary} />
           <Text style={[styles.newSearchText, { color: colors.primary }]}>{t('homes.newSearch')}</Text>
         </Pressable>
       </View>
-
-      <Text style={[styles.label, { color: colors.mutedForeground }]}>
-        {chips.length ? t('homes.yourSearch') : t('homes.allHomes')}
-      </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} keyboardShouldPersistTaps="handled">
         {chips.map((chip) => (
           <View key={chip.key} style={[styles.chip, { backgroundColor: colors.secondary, borderColor: colors.primary + '33' }]}>
@@ -193,7 +194,8 @@ export default function ListingsTab() {
   if (mapMode) {
     return (
       <SafeAreaView className="flex-1 bg-sand" edges={['top', 'left', 'right']}>
-        <View style={[styles.list, styles.mapPage, { paddingBottom: Math.max(insets.bottom, 18) + 70 }]}>
+        <AppHeader title={t('tabs.findApartment')} />
+        <View style={[styles.list, styles.mapPage, { paddingBottom: Math.max(insets.bottom, 12) }]}>
           {header}
           <View style={styles.flex}>
             <LeafletMap markers={markers} height={420} onMarkerPress={onMarkerPress} />
@@ -238,6 +240,7 @@ export default function ListingsTab() {
 
   return (
     <SafeAreaView className="flex-1 bg-sand" edges={['top', 'left', 'right']}>
+      <AppHeader title={t('tabs.findApartment')} />
       <FlatList
         data={items}
         keyExtractor={(item) => item.id}
@@ -246,7 +249,7 @@ export default function ListingsTab() {
         ListEmptyComponent={empty}
         ListFooterComponent={results.isFetchingNextPage ? <ActivityIndicator color={colors.primary} style={styles.footerSpinner} /> : null}
         ItemSeparatorComponent={Separator}
-        contentContainerStyle={[styles.list, { paddingBottom: Math.max(insets.bottom, 18) + 100 }]}
+        contentContainerStyle={[styles.list, { paddingBottom: 30 }]}
         onEndReached={() => {
           if (results.hasNextPage && !results.isFetchingNextPage) void results.fetchNextPage();
         }}
@@ -270,48 +273,18 @@ function clean(c: HousingCriteria): HousingCriteria {
   );
 }
 
-function AltRow({ icon, title, body, onPress, testID }: {
-  icon: React.ComponentProps<typeof Feather>['name']; title: string; body: string; onPress: () => void; testID: string;
-}) {
-  const colors = useColors();
-  return (
-    <Pressable testID={testID} accessibilityRole="button" onPress={onPress}
-      style={({ pressed }) => [styles.alt, { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.9 : 1 }]}>
-      <View style={[styles.altIcon, { backgroundColor: colors.secondary }]}>
-        <Feather name={icon} size={18} color={colors.primary} />
-      </View>
-      <View style={styles.flex}>
-        <Text style={[styles.altTitle, { color: colors.cardForeground }]}>{title}</Text>
-        <Text style={[styles.altBody, { color: colors.mutedForeground }]}>{body}</Text>
-      </View>
-      <Feather name="chevron-right" size={18} color={colors.mutedForeground} />
-    </Pressable>
-  );
-}
-
 function Separator() {
   return <View style={styles.separator} />;
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  list: { paddingHorizontal: 20, paddingTop: 14 },
-  startPage: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 40, gap: 12 },
-  startCard: { borderRadius: 24, padding: 20, gap: 10, marginTop: 10, marginBottom: 4 },
-  startTitle: { fontFamily: 'Inter_700Bold', fontSize: 22, lineHeight: 28, letterSpacing: -0.4 },
-  startBody: { fontFamily: 'Inter_400Regular', fontSize: 13.5, lineHeight: 20, opacity: 0.88 },
-  startButton: { flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', borderRadius: 16, paddingHorizontal: 16, paddingVertical: 12, marginTop: 6 },
-  startButtonText: { fontFamily: 'Inter_700Bold', fontSize: 14 },
-  alt: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 16, padding: 13 },
-  altIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  altTitle: { fontFamily: 'Inter_600SemiBold', fontSize: 14 },
-  altBody: { fontFamily: 'Inter_400Regular', fontSize: 12, marginTop: 2, lineHeight: 17 },
+  list: { paddingHorizontal: 20, paddingTop: 4 },
   header: { gap: 8, marginBottom: 14 },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontFamily: 'Inter_700Bold', fontSize: 28, letterSpacing: -0.7 },
   newSearch: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 11, paddingVertical: 7 },
   newSearchText: { fontFamily: 'Inter_600SemiBold', fontSize: 12 },
-  label: { fontFamily: 'Inter_600SemiBold', fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase', marginTop: 4 },
+  label: { fontFamily: 'Inter_600SemiBold', fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase' },
   chips: { gap: 7, paddingRight: 8, alignItems: 'center' },
   chip: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: 17, minHeight: 34 },
   chipLabel: { paddingLeft: 12, paddingRight: 4, paddingVertical: 7 },

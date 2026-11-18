@@ -1,8 +1,8 @@
 import { Feather } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAskAssistant, type AssistantReply } from '@workspace/api-client-react';
@@ -12,7 +12,7 @@ import { useColors } from '@/hooks/useColors';
 import { getErrorMessage } from '@/utils/errors';
 
 /**
- * AI ASSISTANT TAB: the student types what they want in their own words
+ * AI HOUSING ASSISTANT (from the ☰ menu or step 1 of Find Apartment): the student types what they want in their own words
  * ("furnished room near AUIS"), and the assistant answers with a sentence + matching listings.
  * The conversation is shown like a chat (question → answer). The work is done by the server:
  * POST /api/assistant/search (api-server/app/routers/assistant.py).
@@ -50,7 +50,8 @@ export default function AssistantTab() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-sand" edges={['top', 'left', 'right']}>
+    <SafeAreaView className="flex-1 bg-sand" edges={['left', 'right']}>
+      <Stack.Screen options={{ title: t('menu.assistant') }} />
       <KeyboardAvoidingView style={styles.flex} behavior="padding">
         <ScrollView
           ref={scroll}
@@ -59,11 +60,6 @@ export default function AssistantTab() {
           onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
         >
           <View style={styles.header}>
-            <Pressable testID="assistant-back" accessibilityRole="button" accessibilityLabel={t('find.back')} hitSlop={10}
-              onPress={() => (router.canGoBack() ? router.back() : router.navigate('/(tabs)'))}
-              style={[styles.back, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <Feather name="chevron-left" size={20} color={colors.foreground} />
-            </Pressable>
             <Text style={[styles.eyebrow, { color: colors.mutedForeground }]}>SAKAN · AI</Text>
             <Text style={[styles.title, { color: colors.foreground }]}>{t('assistant.title')}</Text>
             <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>{t('assistant.subtitle')}</Text>
@@ -121,7 +117,7 @@ export default function AssistantTab() {
           ))}
         </ScrollView>
 
-        <View style={[styles.composer, { backgroundColor: colors.card, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, 10) + 64 }]}>
+        <View style={[styles.composer, { backgroundColor: colors.card, borderTopColor: colors.border, paddingBottom: Math.max(insets.bottom, 10) + (Platform.OS === 'web' ? 14 : 0) }]}>
           <TextInput
             testID="assistant-input"
             value={text}
@@ -157,7 +153,6 @@ const styles = StyleSheet.create({
   eyebrow: { fontFamily: 'Inter_600SemiBold', fontSize: 10, letterSpacing: 1.2 },
   title: { fontFamily: 'Inter_700Bold', fontSize: 28, letterSpacing: -0.7 },
   subtitle: { fontFamily: 'Inter_400Regular', fontSize: 13 },
-  back: { width: 40, height: 40, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
   guestNote: { flexDirection: 'row', alignItems: 'flex-start', gap: 9, borderRadius: 14, padding: 12 },
   guestNoteText: { flex: 1, fontFamily: 'Inter_500Medium', fontSize: 12.5, lineHeight: 18 },
   examples: { gap: 9 },

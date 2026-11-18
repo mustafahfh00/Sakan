@@ -1,19 +1,19 @@
 import { Feather } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getGetConversationsQueryKey, useGetConversations, type Conversation } from '@workspace/api-client-react';
-import { SignInRequired } from '@/components/AuthGate';
+import { RequireAuth } from '@/components/AuthGate';
 import { initials } from '@/components/RoommateCard';
-import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { getErrorMessage } from '@/utils/errors';
 
 /**
- * CHAT TAB: the list of my conversations (person, listing, last message, unread badge).
- * Refreshes every 10 seconds to show new messages. Tap one to open the chat screen.
+ * MESSAGES: the list of my conversations (person, listing, last message, unread badge).
+ * Opened from the 💬 icon in the header or from the menu. Refreshes every 10 seconds to show new
+ * messages. Tap one to open the chat screen.
  */
 
 // Time of the last message: "14:05" if today, otherwise "11 Oct".
@@ -26,13 +26,12 @@ function shortTime(iso: string | null): string {
     : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
-export default function ChatTab() {
+function Conversations() {
   const { t } = useTranslation();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { token } = useAuth();
   const conversations = useGetConversations({
-    query: { queryKey: getGetConversationsQueryKey(), refetchInterval: 10_000, enabled: Boolean(token) },
+    query: { queryKey: getGetConversationsQueryKey(), refetchInterval: 10_000 },
   });
   const open = useCallback((id: string) => router.push({ pathname: '/chat/[conversationId]', params: { conversationId: id } }), []);
 
@@ -76,30 +75,18 @@ export default function ChatTab() {
     [colors, open, t],
   );
 
-  // Guests: messages need an account — explain why instead of an empty list.
-  if (!token) {
-    return (
-      <SafeAreaView className="flex-1 bg-sand" edges={['top', 'left', 'right']}>
-        <View style={[styles.list, styles.header]}>
-          <Text style={[styles.title, { color: colors.foreground }]}>{t('chat.title')}</Text>
-        </View>
-        <SignInRequired icon="message-circle" title={t('chat.guestTitle')} reason={t('gate.reason.chat')} />
-      </SafeAreaView>
-    );
-  }
-
   return (
-    <SafeAreaView className="flex-1 bg-sand" edges={['top', 'left', 'right']}>
+    <>
+      <Stack.Screen options={{ title: t('chat.title') }} />
       <FlatList
+        testID="messages-list"
         data={conversations.data ?? []}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-        contentContainerStyle={[styles.list, { paddingBottom: Math.max(insets.bottom, 18) + 90 }]}
+        contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 24 }]}
         ListHeaderComponent={
           <View style={styles.header}>
-            <Text style={[styles.eyebrow, { color: colors.mutedForeground }]}>SAKAN · SULAIMANI</Text>
-            <Text style={[styles.title, { color: colors.foreground }]}>{t('chat.title')}</Text>
             <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>{t('chat.subtitle')}</Text>
           </View>
         }
@@ -120,7 +107,18 @@ export default function ChatTab() {
           <RefreshControl refreshing={conversations.isRefetching} onRefresh={() => void conversations.refetch()} tintColor={colors.primary} />
         }
       />
-    </SafeAreaView>
+    </>
+  );
+}
+
+// Needs an account: guests see why (components/AuthGate.tsx). The header's Messages icon already
+// asks guests to sign in before coming here; this covers links opened directly.
+export default function MessagesScreen() {
+  const { t } = useTranslation();
+  return (
+    <RequireAuth icon="message-circle" title={t('chat.title')} reason={t('gate.reason.chat')}>
+      <Conversations />
+    </RequireAuth>
   );
 }
 

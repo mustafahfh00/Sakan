@@ -3,7 +3,8 @@
  *
  * These are deliberately separate from the profile: a search never changes the profile, and the
  * profile is only offered as a shortcut ("Use my usual budget"). The guided flows
- * (app/(main)/find/*) fill these in; the Homes and Roommates tabs turn them into API parameters.
+ * (components/HousingWizard.tsx, RoommateWizard.tsx) fill these in; the Find Apartment and Find Roommate
+ * tabs turn them into API parameters. The Home feed does not use them at all.
  */
 import type {
   Amenity,
@@ -124,19 +125,19 @@ export function housingChips(c: HousingCriteria, t: TFunction, lookup: Lookup): 
     chips.push({ key: 'people', label: t('find.chip.people', { count: c.minOccupants }), step: 4, remove: { minOccupants: undefined } });
   }
   if (c.furnished) {
-    chips.push({ key: 'furnished', label: t(`listings.furnished.${c.furnished}`), step: 4, remove: { furnished: undefined } });
+    chips.push({ key: 'furnished', label: t(`listings.furnished.${c.furnished}`), step: 5, remove: { furnished: undefined } });
   }
   if (c.availableBy) {
-    chips.push({ key: 'moveIn', label: t('find.chip.moveIn', { date: c.availableBy }), step: 4, remove: { availableBy: undefined } });
+    chips.push({ key: 'moveIn', label: t('find.chip.moveIn', { date: c.availableBy }), step: 5, remove: { availableBy: undefined } });
   }
   for (const amenity of c.amenities ?? []) {
     chips.push({
-      key: `amenity-${amenity}`, label: t(`listings.amenity.${amenity}`), step: 4,
+      key: `amenity-${amenity}`, label: t(`listings.amenity.${amenity}`), step: 5,
       // Removing one amenity is handled by the caller (see removeChip), the rest stay.
       remove: {},
     });
   }
-  if (c.forGender) chips.push({ key: 'gender', label: t('find.chip.openToMe'), step: 4, remove: { forGender: undefined } });
+  if (c.forGender) chips.push({ key: 'gender', label: t('find.chip.openToMe'), step: 5, remove: { forGender: undefined } });
   if (c.q) chips.push({ key: 'q', label: `“${c.q}”`, step: 0, remove: { q: undefined } });
   return chips;
 }
@@ -215,9 +216,9 @@ export function roommateChips(c: RoommateCriteria, t: TFunction, lookup: Lookup)
   if (c.minCleanliness) {
     chips.push({ key: 'clean', label: t('find.roommate.chip.tidy', { level: c.minCleanliness }), step: 4, remove: { minCleanliness: undefined } });
   }
-  if (c.guests) chips.push({ key: 'guests', label: t(`find.roommate.guests.${c.guests}`), step: 4, remove: { guests: undefined } });
-  if (c.quietStudy) chips.push({ key: 'quiet', label: t('find.roommate.quiet'), step: 4, remove: { quietStudy: undefined } });
-  if (c.noPets) chips.push({ key: 'pets', label: t('find.roommate.noPets'), step: 4, remove: { noPets: undefined } });
+  if (c.guests) chips.push({ key: 'guests', label: t(`find.roommate.guests.${c.guests}`), step: 5, remove: { guests: undefined } });
+  if (c.quietStudy) chips.push({ key: 'quiet', label: t('find.roommate.quiet'), step: 5, remove: { quietStudy: undefined } });
+  if (c.noPets) chips.push({ key: 'pets', label: t('find.roommate.noPets'), step: 5, remove: { noPets: undefined } });
   return chips;
 }
 

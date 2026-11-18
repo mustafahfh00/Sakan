@@ -1,8 +1,8 @@
-import { Stack, router, useLocalSearchParams } from 'expo-router';
+import { router } from 'expo-router';
 import type { TFunction } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import {
   getGetMyRoommateProfileQueryKey,
   getGetNeighborhoodsQueryKey,
@@ -14,23 +14,23 @@ import {
 } from '@workspace/api-client-react';
 import { ChipMultiSelect, ChipSelect } from '@/components/ChipSelect';
 import { FormField } from '@/components/FormField';
-import { AnyChips, OptionCard, WizardLayout, WizardSection, leaveWizard } from '@/components/Wizard';
+import { AnyChips, OptionCard, WizardLayout, WizardSection } from '@/components/Wizard';
 import { useAuth } from '@/contexts/AuthContext';
-import { useSearch } from '@/contexts/SearchContext';
 import { useColors } from '@/hooks/useColors';
 import { AMENITIES, LISTING_TYPES, formatRent } from '@/utils/listings';
 import { dateInDays, type HousingCriteria } from '@/utils/search';
 
 /**
- * "FIND A PLACE TO LIVE" — the guided housing search, one question per step:
- *   1 What type of place?   2 Where?   3 Budget?   4 Anything else? (optional)
- * Only then the Homes tab shows the matching listings. Every question can be skipped,
- * and nothing here is saved to the profile.
+ * THE GUIDED APARTMENT SEARCH (shown inside the Find Apartment tab), one question per step:
+ *   1 What type of place?   2 Where?   3 Budget?   4 How much space?   5 Anything else?
+ * Every question can be skipped, and nothing here is saved to the profile.
  *
- * ?step=3&edit=1 opens one step to change a single answer from the results screen.
+ *   startStep + editing → open one step to change a single answer from the results.
+ *   onFinish(criteria)  → the answers (the tab stores them in SearchContext and shows results).
+ *   onCancel            → leave without changing anything (only when there are results to go back to).
  */
 
-const TOTAL = 4;
+export const HOUSING_STEPS = 5;
 const TYPE_ICONS = { apartment: 'home', private_room: 'key', shared_room: 'users' } as const;
 
 // Ready-made budget ranges (per month).
@@ -61,18 +61,22 @@ function parseAmount(text: string): number | undefined {
   return digits ? Number(digits) : undefined;
 }
 
-export default function FindHomeScreen() {
+type Props = {
+  startStep?: number;
+  editing?: boolean;
+  initial?: HousingCriteria;
+  onFinish: (criteria: HousingCriteria) => void;
+  onCancel?: () => void;
+};
+
+export function HousingWizard({ startStep = 1, editing = false, initial = {}, onFinish, onCancel }: Props) {
   const { t } = useTranslation();
   const colors = useColors();
-  const params = useLocalSearchParams<{ step?: string; edit?: string }>();
-  const editing = params.edit === '1';
-  const startStep = Math.min(TOTAL, Math.max(1, Number(params.step) || 1));
-  const { housing, setHousing } = useSearch();
   const { user } = useAuth();
   // A new search starts empty ("choose entirely new requirements"); editing starts from the current one.
-  const [draft, setDraft] = useState<HousingCriteria>(() => (editing ? housing : {}));
-  const [step, setStep] = useState(startStep);
-  const [budgetChoice, setBudgetChoice] = useState<string | undefined>(() => initialBudgetChoice(editing ? housing : {}));
+  const [draft, setDraft] = useState<HousingCriteria>(initial);
+  const [step, setStep] = useState(Math.min(HOUSING_STEPS, Math.max(1, startStep)));
+  const [budgetChoice, setBudgetChoice] = useState<string | undefined>(() => initialBudgetChoice(initial));
 
   const neighborhoods = useGetNeighborhoods({ query: { queryKey: getGetNeighborhoodsQueryKey(), staleTime: 60 * 60_000 } });
   const universities = useGetUniversities({ query: { queryKey: getGetUniversitiesQueryKey(), staleTime: 60 * 60_000 } });
@@ -84,28 +88,37 @@ export default function FindHomeScreen() {
   const set = (changes: Partial<HousingCriteria>) => setDraft((d) => ({ ...d, ...changes }));
   const currency: Currency = draft.currency ?? 'IQD';
 
-  // Apply the answers and show the results on the Homes tab.
-  const finish = (criteria: HousingCriteria = draft) => {
-    setHousing(criteria, 'guided');
-    router.dismissTo('/(tabs)/listings');
+  const finish = (criteria: HousingCriteria = draft) => onFinish(criteria);
+  const next = () => (editing || step === HOUSING_STEPS ? finish() : setStep(step + 1));
+  // Back goes to the previous question; on the first one it leaves (if there is somewhere to go back to).
+  const canStepBack = step > 1 && !(editing && step === startStep);
+  const back = canStepBack ? () => setStep(step - 1) : onCancel;
+  const last = editing || step === HOUSING_STEPS;
+  const frame = {
+    step, onBack: back, onClose: onCancel, next,
+    primaryLabel: editing ? t('find.update') : step === HOUSING_STEPS ? t('find.home.show') : t('find.continue'),
+    primaryIcon: last ? ('search' as const) : ('arrow-right' as const),
   };
-  const next = () => (editing || step === TOTAL ? finish() : setStep(step + 1));
-  const back = () => (step > 1 && !(editing && step === startStep) ? setStep(step - 1) : leaveWizard());
-  const primaryLabel = editing ? t('find.update') : step === TOTAL ? t('find.home.show') : t('find.continue');
-  const primaryIcon = editing || step === TOTAL ? 'search' : 'arrow-right';
+  // Skip = no preference for this question, then the next one (or the results after the last).
+  const skip = (clear: Partial<HousingCriteria>) =>
+    editing ? undefined : () => (step === HOUSING_STEPS ? finish({ ...draft, ...clear }) : (set(clear), setStep(step + 1)));
 
   // ------------------------------------------------------------ step 1: type
   if (step === 1) {
     return (
-      <Wizard step={1} title={t('find.home.typeTitle')} hint={t('find.home.typeHint')} onBack={back} next={next}
-        primaryLabel={primaryLabel} primaryIcon={primaryIcon} onSkip={editing ? undefined : () => { set({ type: undefined }); setStep(2); }}>
+      <Frame {...frame} title={t('find.home.typeTitle')} hint={t('find.home.typeHint')} onSkip={skip({ type: undefined })}>
         {LISTING_TYPES.map((type) => (
           <OptionCard key={type} testID={`find-type-${type}`} icon={TYPE_ICONS[type]} title={t(`listings.type.${type}`)}
             description={t(`find.home.typeDescription.${type}`)} selected={draft.type === type} onPress={() => set({ type })} />
         ))}
         <OptionCard testID="find-type-any" icon="grid" title={t('find.home.anyType')} description={t('find.home.anyTypeHint')}
           selected={draft.type == null} onPress={() => set({ type: undefined })} />
-      </Wizard>
+        <Pressable testID="find-ask-assistant" accessibilityRole="link" onPress={() => router.push('/assistant')} style={styles.assistant}>
+          <Text style={[styles.assistantText, { color: colors.mutedForeground }]}>
+            {t('find.home.preferDescribe')} <Text style={{ color: colors.primary, fontFamily: 'Inter_600SemiBold' }}>{t('find.home.askAssistant')}</Text>
+          </Text>
+        </Pressable>
+      </Frame>
     );
   }
 
@@ -116,9 +129,8 @@ export default function FindHomeScreen() {
     const incomplete =
       (where === 'neighborhood' && draft.neighborhoodId == null) || (where === 'university' && draft.universityId == null);
     return (
-      <Wizard step={2} title={t('find.home.whereTitle')} hint={t('find.home.whereHint')} onBack={back} next={next}
-        primaryLabel={primaryLabel} primaryIcon={primaryIcon} primaryDisabled={incomplete}
-        onSkip={editing ? undefined : () => { set({ where: undefined, neighborhoodId: undefined, universityId: undefined, maxDistanceKm: undefined }); setStep(3); }}>
+      <Frame {...frame} title={t('find.home.whereTitle')} hint={t('find.home.whereHint')} primaryDisabled={incomplete}
+        onSkip={skip({ where: undefined, neighborhoodId: undefined, universityId: undefined, maxDistanceKm: undefined })}>
         <OptionCard testID="find-where-any" icon="globe" title={t('find.home.anywhere')} description={t('find.home.anywhereHint')}
           selected={where === 'any'} onPress={() => set({ where: 'any', neighborhoodId: undefined, universityId: undefined, maxDistanceKm: undefined })} />
         <OptionCard testID="find-where-university" icon="book-open" title={t('find.home.nearUniversity')} description={t('find.home.nearUniversityHint')}
@@ -160,7 +172,7 @@ export default function FindHomeScreen() {
             />
           </View>
         ) : null}
-      </Wizard>
+      </Frame>
     );
   }
 
@@ -173,8 +185,7 @@ export default function FindHomeScreen() {
     };
     const invalidBudget = draft.minRent != null && draft.maxRent != null && draft.minRent > draft.maxRent;
     return (
-      <Wizard step={3} title={t('find.home.budgetTitle')} hint={t('find.home.budgetHint')} onBack={back} next={next}
-        primaryLabel={primaryLabel} primaryIcon={primaryIcon} primaryDisabled={invalidBudget}
+      <Frame {...frame} title={t('find.home.budgetTitle')} hint={t('find.home.budgetHint')} primaryDisabled={invalidBudget}
         onSkip={editing ? undefined : () => { chooseRange('none'); setStep(4); }}>
         <ChipSelect
           testID="find-currency"
@@ -218,23 +229,31 @@ export default function FindHomeScreen() {
         ) : null}
         <OptionCard testID="find-budget-none" icon="minus-circle" title={t('find.home.noBudget')} description={t('find.home.noBudgetHint')}
           selected={budgetChoice === 'none'} onPress={() => chooseRange('none')} />
-      </Wizard>
+      </Frame>
     );
   }
 
-  // ------------------------------------------------------------ step 4: anything else (optional)
+  // ------------------------------------------------------------ step 4: how much space
+  if (step === 4) {
+    return (
+      <Frame {...frame} title={t('find.home.sizeTitle')} hint={t('find.home.sizeHint')}
+        onSkip={skip({ minBedrooms: undefined, minOccupants: undefined })}>
+        <WizardSection title={t('listings.filter.bedrooms')}>
+          <AnyChips testID="find-bedrooms" anyLabel={t('find.any')} value={draft.minBedrooms}
+            options={[1, 2, 3].map((n) => ({ value: n, label: `${n}+` }))} onChange={(minBedrooms) => set({ minBedrooms })} />
+        </WizardSection>
+        <WizardSection title={t('find.home.people')} hint={t('find.home.peopleHint')}>
+          <AnyChips testID="find-people" anyLabel={t('find.any')} value={draft.minOccupants}
+            options={[1, 2, 3, 4].map((n) => ({ value: n, label: n === 4 ? '4+' : String(n) }))} onChange={(minOccupants) => set({ minOccupants })} />
+        </WizardSection>
+      </Frame>
+    );
+  }
+
+  // ------------------------------------------------------------ step 5: anything else (optional)
   return (
-    <Wizard step={4} title={t('find.home.extrasTitle')} hint={t('find.home.extrasHint')} onBack={back} next={next}
-      primaryLabel={editing ? t('find.update') : t('find.home.show')} primaryIcon="search"
-      onSkip={editing ? undefined : () => finish({ ...draft, minBedrooms: undefined, minOccupants: undefined, furnished: undefined, availableBy: undefined, amenities: undefined, forGender: undefined })}>
-      <WizardSection title={t('listings.filter.bedrooms')}>
-        <AnyChips testID="find-bedrooms" anyLabel={t('find.any')} value={draft.minBedrooms}
-          options={[1, 2, 3].map((n) => ({ value: n, label: `${n}+` }))} onChange={(minBedrooms) => set({ minBedrooms })} />
-      </WizardSection>
-      <WizardSection title={t('find.home.people')} hint={t('find.home.peopleHint')}>
-        <AnyChips testID="find-people" anyLabel={t('find.any')} value={draft.minOccupants}
-          options={[1, 2, 3, 4].map((n) => ({ value: n, label: n === 4 ? '4+' : String(n) }))} onChange={(minOccupants) => set({ minOccupants })} />
-      </WizardSection>
+    <Frame {...frame} title={t('find.home.extrasTitle')} hint={t('find.home.extrasHint')}
+      onSkip={skip({ furnished: undefined, availableBy: undefined, amenities: undefined, forGender: undefined })}>
       <WizardSection title={t('listings.filter.furnished')}>
         <AnyChips testID="find-furnished" anyLabel={t('find.any')} value={draft.furnished}
           options={(['yes', 'partial', 'no'] as const).map((value) => ({ value, label: t(`listings.furnished.${value}`) }))}
@@ -259,26 +278,22 @@ export default function FindHomeScreen() {
             trackColor={{ false: colors.border, true: colors.primary }} thumbColor={colors.primaryForeground} />
         </View>
       ) : null}
-    </Wizard>
+    </Frame>
   );
 }
 
 // Every step shares the same frame (progress, back, skip, primary button).
-// Declared outside the screen so React keeps the same inputs (and keyboard focus) between renders.
-function Wizard(props: {
-  step: number; title: string; hint?: string; onBack: () => void; next: () => void; primaryLabel: string;
-  primaryIcon: 'search' | 'arrow-right'; primaryDisabled?: boolean; onSkip?: () => void; children: React.ReactNode;
+// Declared outside the wizard so React keeps the same inputs (and keyboard focus) between renders.
+function Frame(props: {
+  step: number; title: string; hint?: string; onBack?: () => void; onClose?: () => void; next: () => void;
+  primaryLabel: string; primaryIcon: 'search' | 'arrow-right'; primaryDisabled?: boolean; onSkip?: () => void; children: React.ReactNode;
 }) {
-  const { t } = useTranslation();
   return (
-    <>
-      <Stack.Screen options={{ headerShown: false, title: t('find.home.screenTitle') }} />
-      <WizardLayout step={props.step} total={TOTAL} title={props.title} hint={props.hint} onBack={props.onBack}
-        onClose={leaveWizard} primaryLabel={props.primaryLabel} primaryIcon={props.primaryIcon}
-        primaryDisabled={props.primaryDisabled} onPrimary={props.next} onSkip={props.onSkip}>
-        {props.children}
-      </WizardLayout>
-    </>
+    <WizardLayout embedded step={props.step} total={HOUSING_STEPS} title={props.title} hint={props.hint} onBack={props.onBack}
+      onClose={props.onClose} primaryLabel={props.primaryLabel} primaryIcon={props.primaryIcon}
+      primaryDisabled={props.primaryDisabled} onPrimary={props.next} onSkip={props.onSkip}>
+      {props.children}
+    </WizardLayout>
   );
 }
 
@@ -310,4 +325,6 @@ const styles = StyleSheet.create({
   switchRow: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderRadius: 16, padding: 14, marginTop: 6 },
   switchLabel: { fontFamily: 'Inter_600SemiBold', fontSize: 14 },
   switchHint: { fontFamily: 'Inter_400Regular', fontSize: 12, marginTop: 3 },
+  assistant: { paddingVertical: 10, alignItems: 'center' },
+  assistantText: { fontFamily: 'Inter_400Regular', fontSize: 13, textAlign: 'center' },
 });

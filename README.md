@@ -7,7 +7,7 @@ SE 491 capstone project, American University of Iraq, Sulaimani.
 
 | Proposal requirement | What's in the app |
 |---|---|
-| Guided, guest-friendly UX | Welcome screen, explore as a guest, "What are you looking for?" Home, step-by-step housing and roommate searches whose criteria never change the profile, sign-up only when an action needs it (see [docs/UX-REDESIGN.md](docs/UX-REDESIGN.md)) |
+| Guided, guest-friendly UX | Home feed of every available home (no login needed), three tabs (Home · Find Apartment · Find Roommate) with step-by-step searches whose criteria never change the profile, a header with a Messages shortcut and a grouped ☰ menu, and sign-up only when an action needs it (see [docs/UX-REDESIGN.md](docs/UX-REDESIGN.md)) |
 | 1. Accounts and profiles | Register / sign in as student or owner, editable profile, university, and a roommate profile (habits, plans, bio) |
 | 2. Listings | Post, edit, hide, mark rented, confirm "still available" and remove apartments and rooms with photos and a map pin |
 | 3. Search and filtering | Guided questions, then editable criteria chips; price, type, bedrooms, people, furnishing, amenities, gender, neighborhood, distance to a university; list or map view |

@@ -1,19 +1,23 @@
 /**
- * THE GUIDED QUESTIONS LAYOUT used by "Find a place" and "Find a roommate":
+ * THE GUIDED QUESTIONS LAYOUT used by Find Apartment and Find Roommate:
  *
- *   ←  Step 2 of 4                     ✕
+ *   ←  Step 2 of 5                     ✕
  *   ━━━━━━━━━━━━━━━━━━━━━━━━━━━──────────      (progress bar)
  *   Where would you like to live?             (one question per step)
  *   hint text
  *   [ option cards ... ]
  *   Skip                         [ Continue ]  (one clear action)
  *
+ * `embedded` = shown inside a tab (under the app header, above the tab bar) instead of full screen.
+ * ← and ✕ only appear when there is somewhere to go (onBack / onClose). On Android, the hardware Back
+ * button does the same as ← while this screen is in front.
  * OptionCard = one big tappable answer (icon, title, short description).
  */
 import { Feather } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { BackHandler, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ChipSelect } from '@/components/ChipSelect';
 import { PrimaryButton } from '@/components/PrimaryButton';
@@ -21,48 +25,66 @@ import { useColors } from '@/hooks/useColors';
 
 type Icon = React.ComponentProps<typeof Feather>['name'];
 
-/** Close a guided search: back to the previous screen, or Home if it was opened directly (e.g. from Welcome). */
-export function leaveWizard() {
-  if (router.canGoBack()) router.back();
-  else router.replace('/(tabs)');
-}
-
 type WizardProps = {
   step: number; // 1-based
   total: number;
   title: string;
   hint?: string;
-  onBack: () => void;
-  onClose: () => void;
+  onBack?: () => void;
+  onClose?: () => void;
   primaryLabel: string;
   primaryIcon?: Icon;
   onPrimary: () => void;
   primaryDisabled?: boolean;
   /** Optional questions can be skipped. */
   onSkip?: () => void;
+  embedded?: boolean;
   children: React.ReactNode;
 };
 
 export function WizardLayout({
-  step, total, title, hint, onBack, onClose, primaryLabel, primaryIcon = 'arrow-right', onPrimary, primaryDisabled, onSkip, children,
+  step, total, title, hint, onBack, onClose, primaryLabel, primaryIcon = 'arrow-right', onPrimary, primaryDisabled, onSkip,
+  embedded = false, children,
 }: WizardProps) {
   const { t } = useTranslation();
   const colors = useColors();
 
+  // Android Back = the ← button (previous question) while the wizard is the visible screen.
+  // (Only Android has a hardware Back button; React Native Web doesn't support BackHandler.)
+  useFocusEffect(
+    useCallback(() => {
+      if (!onBack || Platform.OS !== 'android') return undefined;
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        onBack();
+        return true;
+      });
+      return () => subscription.remove();
+    }, [onBack]),
+  );
+
+  const Container = embedded ? View : SafeAreaView;
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]} edges={['top', 'left', 'right', 'bottom']}>
+    <Container style={[styles.screen, { backgroundColor: colors.background }]} {...(embedded ? {} : { edges: ['top', 'left', 'right', 'bottom'] as const })}>
       <View style={styles.top}>
-        <Pressable testID="wizard-back" accessibilityRole="button" accessibilityLabel={t('find.back')} onPress={onBack} hitSlop={10}
-          style={[styles.iconButton, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Feather name="chevron-left" size={20} color={colors.foreground} />
-        </Pressable>
+        {onBack ? (
+          <Pressable testID="wizard-back" accessibilityRole="button" accessibilityLabel={t('find.back')} onPress={onBack} hitSlop={10}
+            style={[styles.iconButton, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Feather name="chevron-left" size={20} color={colors.foreground} />
+          </Pressable>
+        ) : (
+          <View style={styles.iconSpacer} />
+        )}
         <Text testID="wizard-progress" style={[styles.stepText, { color: colors.mutedForeground }]}>
           {t('find.stepOf', { step, total })}
         </Text>
-        <Pressable testID="wizard-close" accessibilityRole="button" accessibilityLabel={t('find.close')} onPress={onClose} hitSlop={10}
-          style={[styles.iconButton, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Feather name="x" size={18} color={colors.foreground} />
-        </Pressable>
+        {onClose ? (
+          <Pressable testID="wizard-close" accessibilityRole="button" accessibilityLabel={t('find.close')} onPress={onClose} hitSlop={10}
+            style={[styles.iconButton, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Feather name="x" size={18} color={colors.foreground} />
+          </Pressable>
+        ) : (
+          <View style={styles.iconSpacer} />
+        )}
       </View>
       <View
         accessibilityRole="progressbar"
@@ -72,13 +94,14 @@ export function WizardLayout({
         <View style={[styles.fill, { backgroundColor: colors.primary, width: `${(step / total) * 100}%` }]} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      {/* key={step}: each new question starts at the top */}
+      <ScrollView key={step} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Text accessibilityRole="header" style={[styles.title, { color: colors.foreground }]}>{title}</Text>
         {hint ? <Text style={[styles.hint, { color: colors.mutedForeground }]}>{hint}</Text> : null}
         <View style={styles.body}>{children}</View>
       </ScrollView>
 
-      <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.background }]}>
+      <View style={[styles.footer, embedded && styles.footerEmbedded, { borderTopColor: colors.border, backgroundColor: colors.background }]}>
         {onSkip ? (
           <Pressable testID="wizard-skip" accessibilityRole="button" onPress={onSkip} hitSlop={8} style={styles.skip}>
             <Text style={[styles.skipText, { color: colors.mutedForeground }]}>{t('find.skip')}</Text>
@@ -88,7 +111,7 @@ export function WizardLayout({
           <PrimaryButton testID="wizard-next" title={primaryLabel} icon={primaryIcon} onPress={onPrimary} disabled={primaryDisabled} />
         </View>
       </View>
-    </SafeAreaView>
+    </Container>
   );
 }
 
@@ -178,6 +201,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingTop: 10, paddingBottom: 12 },
   iconButton: { width: 40, height: 40, borderRadius: 14, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  iconSpacer: { width: 40, height: 40 },
   stepText: { fontFamily: 'Inter_600SemiBold', fontSize: 13 },
   track: { height: 4, marginHorizontal: 18, borderRadius: 2, overflow: 'hidden' },
   fill: { height: 4, borderRadius: 2 },
@@ -187,6 +211,8 @@ const styles = StyleSheet.create({
   body: { gap: 12, marginTop: 22 },
   // Web has no safe-area inset: keep the button clear of the phone's home indicator.
   footer: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 20, paddingTop: 12, paddingBottom: Platform.OS === 'web' ? 20 : 12, borderTopWidth: StyleSheet.hairlineWidth },
+  // Inside a tab the tab bar sits below, so no extra room is needed for the home indicator.
+  footerEmbedded: { paddingBottom: 12 },
   skip: { paddingHorizontal: 6, paddingVertical: 12 },
   skipText: { fontFamily: 'Inter_600SemiBold', fontSize: 15 },
   primary: { flex: 1 },

@@ -65,12 +65,11 @@ const queryClient = new QueryClient({
   },
 });
 
-// The top-level screens: the welcome screen and the 3 groups (each folder in app/ is one).
+// The top-level screens: the 3 groups (each folder in app/ is one).
 function RootLayoutNav() {
   return (
     <Stack screenOptions={{ headerShown: false, headerBackTitle: 'Back' }}>
       <Stack.Screen name="index" />
-      <Stack.Screen name="welcome" />
       <Stack.Screen name="(auth)" />
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="(main)" options={{ headerShown: false }} />

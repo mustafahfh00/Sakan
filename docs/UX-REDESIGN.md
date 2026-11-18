@@ -4,7 +4,170 @@ The professor's feedback was that Sakan felt confusing and overwhelming. It show
 
 The core idea: Sakan should feel like a guided service, not a database to figure out. A student opens the app, understands what it offers, answers a few questions and gets relevant results. They can search differently tomorrow without touching their profile, and explore before being asked to register.
 
+There were two rounds of feedback. **Round 2** (directly below) reorganised the navigation: a Home feed, three tabs, a header with a Messages shortcut, and a hamburger menu. It replaces the navigation, Home screen and welcome screen described in **Round 1**. Everything else from Round 1 still applies: guided searches, guest browsing, progressive registration, search criteria kept separate from the profile, and the backend changes.
+
 ---
+
+# Round 2: Home feed, bottom navigation, hamburger menu, Messages shortcut
+
+The professor approved the guided searches but asked for a different navigation hierarchy:
+- Home should be a feed of listings to browse.
+- The guided searches should move to the bottom bar.
+- Secondary pages should move into a hamburger menu.
+- Messages should get a quick shortcut in the header.
+
+## R2.1 Navigation summary
+
+```
+Header (same on the three tabs):  [logo] sakan / screen title            [💬 unread]  [☰]
+Bottom tabs:                      Home  ·  Find Apartment  ·  Find Roommate
+☰ menu:                           Account · Services · Support · Administration · Sign out
+```
+
+- **Bottom bar.** Exactly three tabs with icons and labels. The selected tab is shown in the primary colour, with a tinted pill behind its icon.
+- **Header.** Shows the Sakan logo with "sakan" on Home, or the tab name on the other two tabs. On the right are the **Messages** icon and the **☰** menu. Nothing else, to keep it uncluttered.
+- **Secondary pages.** These open from the menu or header *on top of* the tabs, each with a Back arrow: My profile, My roommate profile, My listings, Post a listing, Messages, the AI assistant, Feedback, Blocked people and Admin. Android's hardware Back and the browser's Back button return to the tab you came from.
+- **Search state.** Opening the menu, Messages or a listing never resets a search. The tabs stay mounted, and searches live in `SearchContext`.
+
+## R2.2 The Home feed
+
+- **Opens straight away for everyone.** The app opens on a scrollable feed of every active listing from `GET /api/listings`. There is no questionnaire, no sign-in and no welcome screen first.
+- **Not narrowed by the profile.** The only profile value used is the student's university, and only to show "x km from your university" on each card.
+- **Clear cards.** Each card shows a photo, type, monthly rent, title, neighborhood, bedrooms, capacity, distance and freshness. Tapping a card opens the listing.
+- **Incremental loading.** Listings load 20 at a time as you scroll, with "You've seen every available home" at the end. Pull down to refresh.
+- **Every state is handled.** There are loading, empty, no-match (with "Clear search") and error (with "Try again") states.
+- **Light controls only.** A search box and four sort options: Newest, Lowest price, Nearest to my university (students) and Recently confirmed. Advanced filtering stays in Find Apartment.
+- **Recommendations stay optional.** "Recommended for you" is kept as a clearly labelled horizontal row ("Based on your roommate profile…") for signed-in students. It is hidden while searching and never filters the feed.
+- **A small intro for guests.** Guests see a dismissible introduction at the top ("Find your next home or roommate in Sulaimani.") with Create account and Log in. It replaces the old full-screen welcome page.
+
+## R2.3 The guided searches (both still work)
+
+Both questionnaires now run **inside their tabs**, so the header and tab bar stay visible. Each now has **5 steps**, matching the professor's list:
+
+| | Find Apartment | Find Roommate |
+|---|---|---|
+| 1 | What kind of place? (plus "Prefer to describe it? Ask the AI assistant") | Your housing situation |
+| 2 | Where? (anywhere, near a university plus distance, or a neighborhood) | Budget per month |
+| 3 | Budget (ranges, "My usual budget" *from your profile*, custom, or no limit) | Area or university |
+| 4 | **How much space?** Bedrooms and number of people | **Lifestyle:** smoking, sleep, tidiness |
+| 5 | **Any other requirements?** Furnishing, move-in time, amenities, open to me | **Anything else:** guests, quiet study, pets |
+
+All the earlier behaviour is kept:
+- "Step X of 5" with a progress bar, Back, Skip, Continue, and the final "Show homes" / "See matches".
+- Back keeps your answers.
+- On the results, tap a chip to change just that answer ("Update results"), ✕ removes it, and **New search** restarts. ✕ in the questions returns to the unchanged results.
+- The Filters sheet and map are still there.
+- Criteria never touch the profile.
+- The same compatibility algorithm, scores, highlights, conflicts, guest counts-only view and privacy rules.
+
+The guided searches are independent of the Home feed.
+
+## R2.4 The hamburger menu
+
+| Group | Signed-in items | Notes |
+|---|---|---|
+| (top) | Your name, role and email | Guests see "You're browsing as a guest" with **Create account** / **Log in** |
+| Account | My profile · My roommate profile *(students)* · My listings · Post a listing | |
+| Services | Messages *(with unread count)* · AI housing assistant | Guests: AI housing assistant, plus Post a listing (asks them to sign up first) |
+| Support | Send feedback · Blocked people | |
+| Administration | Admin dashboard | **Admins only** |
+| (bottom) | Sign out | Asks for confirmation; you stay in the app as a guest |
+
+- **No Settings item.** The app has no settings screen (language is only shown on My profile), so per the brief no placeholder was added.
+- **Open and close.** The menu slides in over the current screen. It closes with ✕, by tapping outside it, with Android Back, or by choosing an item.
+- **Signing in from the menu** returns you to the screen you were on.
+
+## R2.5 The Messages shortcut
+
+- A chat icon in the header of all three tabs opens the existing conversations screen (`/messages`).
+- **Unread badge.** It shows the real unread count from the existing `GET /api/me/unread-count`, refreshed every 30 seconds, as "99+" above 99. The badge only appears when the count is above zero. Guests make no request.
+- **Guests** get the friendly sheet "Create an account to message owners and possible roommates…", with Create account / Log in / Not now.
+- Conversations, chats, blocking and reporting are unchanged.
+
+## R2.6 Files changed (round 2)
+
+**New files**
+- `components/AppHeader.tsx`: the shared header (title, Messages + badge, ☰).
+- `components/AppMenu.tsx`: the grouped navigation drawer.
+- `hooks/useUnreadCount.ts`: the unread count, shared by the header and the menu.
+
+**Moved (history kept with `git mv`)**
+- `app/(tabs)/listings.tsx` → `app/(tabs)/find-apartment.tsx`: the questions now appear inside the tab.
+- `app/(tabs)/roommates.tsx` → `app/(tabs)/find-roommate.tsx`: same.
+- `app/(main)/find/home.tsx` → `components/HousingWizard.tsx`: now a reusable component with 5 steps.
+- `app/(main)/find/roommate.tsx` → `components/RoommateWizard.tsx`: same.
+- `app/(tabs)/chat.tsx` → `app/(main)/messages.tsx`: a screen with a Back arrow, requires an account.
+- `app/(tabs)/profile.tsx` → `app/(main)/profile.tsx`: details, roommate profile, Sign out.
+- `app/(tabs)/assistant.tsx` → `app/(main)/assistant.tsx`: a screen with a Back arrow.
+
+**Removed**
+- `app/welcome.tsx`: replaced by the dismissible intro on Home.
+
+**Changed**
+- `app/(tabs)/_layout.tsx`: three tabs and the selected-tab pill.
+- `app/(tabs)/index.tsx`: the Home feed.
+- `app/index.tsx`: always opens Home.
+- `app/_layout.tsx`: welcome route removed.
+- `components/Wizard.tsx`: an "embedded" (in-tab) mode; ← and ✕ only appear when there is somewhere to go; Android hardware Back goes to the previous question.
+- `utils/search.ts`: chips open the right one of the 5 steps.
+- `utils/onboarding.ts`: remembers the dismissed intro.
+- `app/(main)/admin.tsx`: its non-admin redirect now points at the new profile route.
+- `i18n.ts`: new text for the tabs, header, menu, feed and new steps; unused text removed.
+
+## R2.7 Backend and API changes
+
+None. The Home feed uses the public `GET /api/listings` (already paginated), and the badge uses the existing `GET /api/me/unread-count`. No authorization was changed.
+
+## R2.8 Tests (round 2)
+
+- **API (pytest):** all 116 tests pass.
+- **Typecheck:** `pnpm run typecheck` passes.
+- **Text keys:** every text key used in the app exists in `i18n.ts`, checked with a script.
+- **Browser test:** 23 of 23 steps pass in Microsoft Edge at phone size (390 × 844):
+  - The feed appears immediately for a guest.
+  - Exactly three tabs.
+  - The header has Messages and ☰.
+  - Pagination reaches the end of the feed.
+  - Search and sort work, and clearing returns the full feed.
+  - A card opens its listing, and Back returns to the feed.
+  - A guest tapping Messages gets the sign-up prompt.
+  - The guest menu shows no private items.
+  - Menu → AI assistant → Back.
+  - Find Apartment shows 5 steps inside the tab, with no ← on step 1 and the tab bar visible.
+  - Back keeps answers; Continue and Skip work; results show chips.
+  - A chip edits a single step.
+  - New search → ✕ returns to the same results.
+  - Switching tabs keeps the search, and the Home feed stays unfiltered.
+  - Find Roommate shows 5 steps, then counts only for a guest.
+  - Signing up from Find Roommate returns there with the search kept.
+  - The student menu has every item and no Admin.
+  - My profile, My listings, Feedback and Blocked people open and come back.
+  - The unread badge equals the server's count after another user sends a message, and Messages opens that conversation.
+  - Signing out from the menu leaves you browsing as a guest.
+  - An admin sees Administration and can open the dashboard.
+  - Browser Back from a listing returns to the feed.
+  - Desktop shows the phone frame.
+- **Bug found and fixed by testing:** React Native Web doesn't support `BackHandler`. The Android-only Back handling now runs only on Android, so web no longer shows a developer error banner.
+
+## R2.9 Remaining limitations (round 2)
+
+- **The Android hardware Back button** was not tested on a real device; only the web build was run here. The handling is implemented with `BackHandler` inside the wizard: ← goes to the previous question, and otherwise the default tab and stack behaviour applies.
+- **No Settings screen**, so there is no Settings item in the menu.
+- **The unread badge** refreshes every 30 seconds, not instantly.
+
+## R2.10 Trying it by hand
+
+1. Open http://localhost:8081 in a private window. The housing feed appears at once, with the guest intro on top. Scroll to the end, search "Goizha" and change the sort.
+2. Tap **💬**: you are asked to create an account. Tap **☰**: guest options only.
+3. Open **Find Apartment** and answer the five questions. On the results, tap a chip to change one answer, then try **New search** and ✕.
+4. Switch to **Home** and back: the feed is unfiltered and the search is still there.
+5. Open **Find Roommate**, answer the questions, then **Create a free account**. You return to Find Roommate with your answers kept.
+6. Open **☰** and visit each item. Have someone message you, and the **💬** badge shows the count.
+7. Log in as `admin@sakan.app` (`admin-pass-123` on the local demo database): the menu shows **Administration**.
+
+---
+
+# Round 1: guided searches, separate search criteria, guest browsing
 
 ## 1. The UX problems found in the code
 

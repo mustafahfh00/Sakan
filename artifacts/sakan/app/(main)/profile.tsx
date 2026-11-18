@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Feather } from '@expo/vector-icons';
-import { router } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { profileUpdateSchema, type ProfileUpdateInput } from '@workspace/api-zod';
-import { openAuth } from '@/components/AuthGate';
+import { RequireAuth } from '@/components/AuthGate';
 import { FormField } from '@/components/FormField';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { useAuth } from '@/contexts/AuthContext';
@@ -24,17 +24,24 @@ import { confirmAction } from '@/utils/dialogs';
 import { getErrorMessage } from '@/utils/errors';
 
 /**
- * PROFILE TAB: my details (can be edited), and links to: My listings, Roommate profile,
- * Blocked users, Feedback, and the Admin panel (only for admins). Also the Sign out button.
- * Guests see what an account adds, with Create account / Log in.
+ * MY PROFILE (from the ☰ menu): my details (can be edited), my roommate profile, language and
+ * Sign out. Other pages (my listings, feedback, blocked people, admin) are in the menu.
  * Search preferences do NOT live here: each search has its own criteria (contexts/SearchContext.tsx).
  */
-export default function ProfileTab() {
+export default function ProfileScreen() {
+  const { t } = useTranslation();
+  return (
+    <RequireAuth icon="user" title={t('menu.profile')} reason={t('gate.reason.account')}>
+      <Profile />
+    </RequireAuth>
+  );
+}
+
+function Profile() {
   const { t } = useTranslation();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const {
-    token,
     user,
     isLoadingProfile,
     profileError,
@@ -92,50 +99,15 @@ export default function ProfileTab() {
       destructive: true,
       onConfirm: () => {
         // You stay in the app as a guest (browsing keeps working); nothing forces you to the login screen.
-        void signOut().then(() => router.replace('/(tabs)'));
+        void signOut().then(() => router.dismissTo('/(tabs)'));
       },
     });
   };
 
-  // Guests: what an account adds, and the way to make one. Browsing doesn't need it.
-  if (!token) {
-    return (
-      <SafeAreaView className="flex-1 bg-sand" edges={['top', 'left', 'right']}>
-        <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: Math.max(insets.bottom, 18) + 94 }]}>
-          <View>
-            <Text style={[styles.eyebrow, { color: colors.mutedForeground }]}>SAKAN · SULAIMANI</Text>
-            <Text style={[styles.heading, { color: colors.foreground }]}>{t('profile.title')}</Text>
-          </View>
-          <View testID="guest-profile" style={[styles.identityCard, { backgroundColor: colors.primary, borderRadius: colors.radius + 10 }]}>
-            <View style={[styles.avatar, { backgroundColor: colors.accent }]}>
-              <Feather name="compass" size={22} color={colors.accentForeground} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={[styles.identityName, { color: colors.primaryForeground }]}>{t('profile.guestTitle')}</Text>
-              <Text style={[styles.identityEmail, { color: colors.primaryForeground }]}>{t('profile.guestBody')}</Text>
-            </View>
-          </View>
-          <View style={[styles.detailsCard, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius + 6 }]}>
-            {(['message-circle', 'users', 'plus-square', 'star'] as const).map((icon, index) => (
-              <DetailRow key={icon} icon={icon} label={t(`profile.guestBenefit${index + 1}Title`)} value={t(`profile.guestBenefit${index + 1}`)} last={index === 3} />
-            ))}
-          </View>
-          <PrimaryButton testID="profile-register" title={t('gate.createAccount')} icon="user-plus"
-            onPress={() => openAuth('register', { returnTo: '/profile' })} />
-          <Pressable testID="profile-login" accessibilityRole="button" onPress={() => openAuth('login', { returnTo: '/profile' })}
-            style={[styles.cancelButton, { borderColor: colors.border }]}>
-            <Text style={[styles.cancelText, { color: colors.primary }]}>{t('gate.haveAccount')}</Text>
-          </Pressable>
-          <Text style={[styles.footerNote, { color: colors.mutedForeground }]}>{t('gate.free')}</Text>
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
-
   if (isLoadingProfile || !user) {
     if (profileError) {
       return (
-        <SafeAreaView className="flex-1 bg-sand" edges={['top', 'left', 'right']}>
+        <SafeAreaView className="flex-1 bg-sand" edges={['left', 'right']}>
           <View style={styles.loadingState}>
             <Feather name="user-x" size={25} color={colors.mutedForeground} />
             <Text style={[styles.errorText, { color: colors.mutedForeground }]}>
@@ -153,7 +125,7 @@ export default function ProfileTab() {
       );
     }
     return (
-      <SafeAreaView className="flex-1 bg-sand" edges={['top', 'left', 'right']}>
+      <SafeAreaView className="flex-1 bg-sand" edges={['left', 'right']}>
         <View style={styles.loadingState}>
           <ActivityIndicator color={colors.primary} />
           <Text style={[styles.errorText, { color: colors.mutedForeground }]}>{t('common.loading')}</Text>
@@ -163,31 +135,16 @@ export default function ProfileTab() {
   }
 
   return (
-    <SafeAreaView className="flex-1 bg-sand" edges={['top', 'left', 'right']}>
+    <SafeAreaView className="flex-1 bg-sand" edges={['left', 'right']}>
+      <Stack.Screen options={{ title: t('menu.profile') }} />
       <ScrollView
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: Math.max(insets.bottom, 18) + 94 },
+          { paddingBottom: insets.bottom + 24 },
         ]}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.header}>
-          <View>
-            <Text style={[styles.eyebrow, { color: colors.mutedForeground }]}>SAKAN · SULAIMANI</Text>
-            <Text style={[styles.heading, { color: colors.foreground }]}>{t('profile.title')}</Text>
-          </View>
-          <Pressable
-            testID="sign-out"
-            accessibilityRole="button"
-            accessibilityLabel={t('common.signOut')}
-            onPress={confirmSignOut}
-            style={[styles.signOutButton, { borderColor: colors.border, backgroundColor: colors.card }]}
-          >
-            <Feather name="log-out" size={18} color={colors.cardForeground} />
-          </Pressable>
-        </View>
-
         <View style={[styles.identityCard, { backgroundColor: colors.primary, borderRadius: colors.radius + 10 }]}>
           <View style={[styles.avatar, { backgroundColor: colors.accent }]}>
             <Text style={[styles.initials, { color: colors.accentForeground }]}>{initials}</Text>
@@ -345,16 +302,11 @@ export default function ProfileTab() {
           )}
         </View>
 
-        {user.role === 'admin' ? (
-          <NavRow testID="open-admin" icon="shield" title={t('profile.admin')} hint={t('profile.adminHint')} onPress={() => router.push('/admin')} />
-        ) : null}
-        <NavRow testID="open-my-listings" icon="home" title={t('profile.myListings')} hint={t('profile.myListingsHint')} onPress={() => router.push('/my-listings')} />
+        {/* Other pages (my listings, messages, feedback, admin...) are in the ☰ menu. */}
         {user.role === 'student' ? (
           <NavRow testID="open-roommate-profile" icon="users" title={t('profile.roommateProfile')} hint={t('profile.roommateProfileHint')}
             onPress={() => router.push('/roommates/profile')} />
         ) : null}
-        <NavRow testID="open-feedback" icon="message-square" title={t('profile.feedback')} hint={t('profile.feedbackHint')} onPress={() => router.push('/feedback')} />
-        <NavRow testID="open-blocked" icon="slash" title={t('profile.blocked')} onPress={() => router.push('/blocked')} />
 
         <View style={[styles.languageRow, { backgroundColor: colors.card, borderColor: colors.border, borderRadius: colors.radius + 6 }]}>
           <View style={[styles.languageIcon, { backgroundColor: colors.secondary }]}>
@@ -365,6 +317,8 @@ export default function ProfileTab() {
             <Text style={[styles.detailValue, { color: colors.mutedForeground }]}>{t('profile.english')}</Text>
           </View>
         </View>
+
+        <NavRow testID="sign-out" icon="log-out" title={t('common.signOut')} onPress={confirmSignOut} />
 
         <Text style={[styles.footerNote, { color: colors.mutedForeground }]}>
           {t('profile.subtitle')}

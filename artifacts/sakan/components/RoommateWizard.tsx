@@ -1,4 +1,3 @@
-import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, Text, View } from 'react-native';
@@ -12,23 +11,24 @@ import {
 } from '@workspace/api-client-react';
 import { ChipMultiSelect, ChipSelect } from '@/components/ChipSelect';
 import { FormField } from '@/components/FormField';
-import { AnyChips, OptionCard, WizardLayout, WizardSection, leaveWizard } from '@/components/Wizard';
+import { AnyChips, OptionCard, WizardLayout, WizardSection } from '@/components/Wizard';
 import { useAuth } from '@/contexts/AuthContext';
-import { useSearch } from '@/contexts/SearchContext';
 import { useColors } from '@/hooks/useColors';
 import { formatRent } from '@/utils/listings';
 import type { RoommateCriteria } from '@/utils/search';
 
 /**
- * "FIND A ROOMMATE" — the guided roommate search:
- *   1 Your housing situation   2 Budget   3 Area or university   4 What matters in a roommate
- * The answers belong to THIS search only. They rank and filter the matches on the Roommates tab,
- * but never change the student's roommate profile (which describes them to others).
+ * THE GUIDED ROOMMATE SEARCH (shown inside the Find Roommate tab):
+ *   1 Your housing situation   2 Budget   3 Area or university   4 Lifestyle   5 Anything else
+ * The answers belong to THIS search only. They rank and filter the matches, but never change
+ * the student's roommate profile (which describes them to others).
  *
- * ?step=4&edit=1 opens one step to change a single answer from the results screen.
+ *   startStep + editing → open one step to change a single answer from the results.
+ *   onFinish(criteria)  → the answers (the tab stores them in SearchContext and shows results).
+ *   onCancel            → leave without changing anything (only when there are results to go back to).
  */
 
-const TOTAL = 4;
+export const ROOMMATE_STEPS = 5;
 const SITUATIONS = [
   { value: 'have_place', icon: 'home' },
   { value: 'need_place', icon: 'search' },
@@ -46,20 +46,23 @@ function parseAmount(text: string): number | undefined {
   return digits ? Number(digits) : undefined;
 }
 
-export default function FindRoommateScreen() {
+type Props = {
+  startStep?: number;
+  editing?: boolean;
+  initial?: RoommateCriteria;
+  onFinish: (criteria: RoommateCriteria) => void;
+  onCancel?: () => void;
+};
+
+export function RoommateWizard({ startStep = 1, editing = false, initial = {}, onFinish, onCancel }: Props) {
   const { t } = useTranslation();
   const colors = useColors();
-  const params = useLocalSearchParams<{ step?: string; edit?: string }>();
-  const editing = params.edit === '1';
-  const startStep = Math.min(TOTAL, Math.max(1, Number(params.step) || 1));
-  const { roommate, setRoommate } = useSearch();
   const { user, token } = useAuth();
-  const [draft, setDraft] = useState<RoommateCriteria>(() => (editing ? roommate : {}));
-  const [step, setStep] = useState(startStep);
+  const [draft, setDraft] = useState<RoommateCriteria>(initial);
+  const [step, setStep] = useState(Math.min(ROOMMATE_STEPS, Math.max(1, startStep)));
   const [budgetChoice, setBudgetChoice] = useState<string | undefined>(() => {
-    const c = editing ? roommate : {};
-    if (c.budgetMin == null && c.budgetMax == null) return undefined;
-    return BUDGETS.find((b) => b.min === c.budgetMin && b.max === c.budgetMax)?.key ?? 'custom';
+    if (initial.budgetMin == null && initial.budgetMax == null) return undefined;
+    return BUDGETS.find((b) => b.min === initial.budgetMin && b.max === initial.budgetMax)?.key ?? 'custom';
   });
 
   const neighborhoods = useGetNeighborhoods({ query: { queryKey: getGetNeighborhoodsQueryKey(), staleTime: 60 * 60_000 } });
@@ -70,21 +73,24 @@ export default function FindRoommateScreen() {
   const myUniversity = universities.data?.find((u) => u.id === user?.universityId);
 
   const set = (changes: Partial<RoommateCriteria>) => setDraft((d) => ({ ...d, ...changes }));
-  const finish = (criteria: RoommateCriteria = draft) => {
-    setRoommate(criteria, 'guided');
-    router.dismissTo('/(tabs)/roommates');
+  const finish = (criteria: RoommateCriteria = draft) => onFinish(criteria);
+  const next = () => (editing || step === ROOMMATE_STEPS ? finish() : setStep(step + 1));
+  const canStepBack = step > 1 && !(editing && step === startStep);
+  const last = editing || step === ROOMMATE_STEPS;
+  const frame = {
+    step, onBack: canStepBack ? () => setStep(step - 1) : onCancel, onClose: onCancel, next,
+    primaryLabel: editing ? t('find.update') : step === ROOMMATE_STEPS ? t('find.roommate.show') : t('find.continue'),
+    primaryIcon: last ? ('search' as const) : ('arrow-right' as const),
   };
-  const next = () => (editing || step === TOTAL ? finish() : setStep(step + 1));
-  const back = () => (step > 1 && !(editing && step === startStep) ? setStep(step - 1) : leaveWizard());
-  const primaryLabel = editing ? t('find.update') : step === TOTAL ? t('find.roommate.show') : t('find.continue');
-  const primaryIcon = editing || step === TOTAL ? 'search' : 'arrow-right';
+  // Skip = no preference for this question, then the next one (or the results after the last).
+  const skip = (clear: Partial<RoommateCriteria>) =>
+    editing ? undefined : () => (step === ROOMMATE_STEPS ? finish({ ...draft, ...clear }) : (set(clear), setStep(step + 1)));
+  const any = t('find.roommate.doesntMatter');
 
   // ------------------------------------------------------------ step 1: situation
   if (step === 1) {
     return (
-      <Frame step={1} title={t('find.roommate.situationTitle')} hint={t('find.roommate.situationHint')} onBack={back} next={next}
-        primaryLabel={primaryLabel} primaryIcon={primaryIcon}
-        onSkip={editing ? undefined : () => { set({ situation: undefined }); setStep(2); }}>
+      <Frame {...frame} title={t('find.roommate.situationTitle')} hint={t('find.roommate.situationHint')} onSkip={skip({ situation: undefined })}>
         {SITUATIONS.map((option) => (
           <OptionCard key={option.value} testID={`find-situation-${option.value}`} icon={option.icon}
             title={t(`find.roommate.situation.${option.value}`)} description={t(`find.roommate.situationDescription.${option.value}`)}
@@ -103,8 +109,7 @@ export default function FindRoommateScreen() {
       set({ budgetMin: min, budgetMax: max });
     };
     return (
-      <Frame step={2} title={t('find.roommate.budgetTitle')} hint={t('find.roommate.budgetHint')} onBack={back} next={next}
-        primaryLabel={primaryLabel} primaryIcon={primaryIcon} primaryDisabled={invalid}
+      <Frame {...frame} title={t('find.roommate.budgetTitle')} hint={t('find.roommate.budgetHint')} primaryDisabled={invalid}
         onSkip={editing ? undefined : () => { choose('none'); setStep(3); }}>
         {saved ? (
           <OptionCard testID="find-rm-budget-profile" icon="user" title={t('find.usualBudget')}
@@ -146,9 +151,8 @@ export default function FindRoommateScreen() {
     const universityLabel = myUniversity ? t('find.roommate.atUniversity', { name: myUniversity.shortName }) : t('find.roommate.atAUniversity');
     const incomplete = (where === 'areas' && !draft.areaIds?.length) || (where === 'university' && !myUniversity && draft.universityId == null);
     return (
-      <Frame step={3} title={t('find.roommate.whereTitle')} hint={t('find.roommate.whereHint')} onBack={back} next={next}
-        primaryLabel={primaryLabel} primaryIcon={primaryIcon} primaryDisabled={incomplete}
-        onSkip={editing ? undefined : () => { set({ where: undefined, areaIds: undefined, universityId: undefined }); setStep(4); }}>
+      <Frame {...frame} title={t('find.roommate.whereTitle')} hint={t('find.roommate.whereHint')} primaryDisabled={incomplete}
+        onSkip={skip({ where: undefined, areaIds: undefined, universityId: undefined })}>
         <OptionCard testID="find-rm-where-any" icon="globe" title={t('find.home.anywhere')} description={t('find.roommate.anywhereHint')}
           selected={where === 'any'} onPress={() => set({ where: 'any', areaIds: undefined, universityId: undefined })} />
         <OptionCard testID="find-rm-where-areas" icon="map-pin" title={t('find.roommate.areas')} description={t('find.roommate.areasHint')}
@@ -159,10 +163,8 @@ export default function FindRoommateScreen() {
               options={(neighborhoods.data ?? []).map((n) => ({ value: n.id, label: n.nameEn }))} />
           </View>
         ) : null}
-        {user?.role !== 'owner' ? (
-          <OptionCard testID="find-rm-where-university" icon="book-open" title={universityLabel} description={t('find.roommate.universityHint')}
-            selected={where === 'university'} onPress={() => set({ where: 'university', areaIds: undefined })} />
-        ) : null}
+        <OptionCard testID="find-rm-where-university" icon="book-open" title={universityLabel} description={t('find.roommate.universityHint')}
+          selected={where === 'university'} onPress={() => set({ where: 'university', areaIds: undefined })} />
         {where === 'university' && !myUniversity ? (
           <View style={styles.nested}>
             <ChipSelect testID="find-rm-university" options={(universities.data ?? []).map((u) => ({ value: u.id, label: u.shortName }))}
@@ -173,24 +175,31 @@ export default function FindRoommateScreen() {
     );
   }
 
-  // ------------------------------------------------------------ step 4: what matters
-  const any = t('find.roommate.doesntMatter');
+  // ------------------------------------------------------------ step 4: lifestyle
+  if (step === 4) {
+    return (
+      <Frame {...frame} title={t('find.roommate.mattersTitle')} hint={t('find.roommate.mattersHint')}
+        onSkip={skip({ smoking: undefined, sleepSchedule: undefined, minCleanliness: undefined })}>
+        <WizardSection title={t('roommates.form.smoking')}>
+          <AnyChips testID="find-rm-smoking" anyLabel={any} value={draft.smoking} onChange={(smoking) => set({ smoking })}
+            options={(['no', 'outside'] as const).map((value) => ({ value, label: t(`find.roommate.smoking.${value}`) }))} />
+        </WizardSection>
+        <WizardSection title={t('roommates.form.sleep')}>
+          <AnyChips testID="find-rm-sleep" anyLabel={any} value={draft.sleepSchedule} onChange={(sleepSchedule) => set({ sleepSchedule })}
+            options={(['early', 'late'] as const).map((value) => ({ value, label: t(`find.roommate.sleep.${value}`) }))} />
+        </WizardSection>
+        <WizardSection title={t('find.roommate.tidiness')}>
+          <AnyChips testID="find-rm-clean" anyLabel={any} value={draft.minCleanliness} onChange={(minCleanliness) => set({ minCleanliness })}
+            options={[{ value: 4, label: t('find.roommate.veryTidy') }, { value: 3, label: t('find.roommate.fairlyTidy') }]} />
+        </WizardSection>
+      </Frame>
+    );
+  }
+
+  // ------------------------------------------------------------ step 5: anything else
   return (
-    <Frame step={4} title={t('find.roommate.mattersTitle')} hint={t('find.roommate.mattersHint')} onBack={back} next={next}
-      primaryLabel={editing ? t('find.update') : t('find.roommate.show')} primaryIcon="search"
-      onSkip={editing ? undefined : () => finish({ ...draft, smoking: undefined, sleepSchedule: undefined, minCleanliness: undefined, guests: undefined, quietStudy: undefined, noPets: undefined })}>
-      <WizardSection title={t('roommates.form.smoking')}>
-        <AnyChips testID="find-rm-smoking" anyLabel={any} value={draft.smoking} onChange={(smoking) => set({ smoking })}
-          options={(['no', 'outside'] as const).map((value) => ({ value, label: t(`find.roommate.smoking.${value}`) }))} />
-      </WizardSection>
-      <WizardSection title={t('roommates.form.sleep')}>
-        <AnyChips testID="find-rm-sleep" anyLabel={any} value={draft.sleepSchedule} onChange={(sleepSchedule) => set({ sleepSchedule })}
-          options={(['early', 'late'] as const).map((value) => ({ value, label: t(`find.roommate.sleep.${value}`) }))} />
-      </WizardSection>
-      <WizardSection title={t('find.roommate.tidiness')}>
-        <AnyChips testID="find-rm-clean" anyLabel={any} value={draft.minCleanliness} onChange={(minCleanliness) => set({ minCleanliness })}
-          options={[{ value: 4, label: t('find.roommate.veryTidy') }, { value: 3, label: t('find.roommate.fairlyTidy') }]} />
-      </WizardSection>
+    <Frame {...frame} title={t('find.roommate.extrasTitle')} hint={t('find.roommate.extrasHint')}
+      onSkip={skip({ guests: undefined, quietStudy: undefined, noPets: undefined })}>
       <WizardSection title={t('roommates.form.guests')}>
         <AnyChips testID="find-rm-guests" anyLabel={any} value={draft.guests} onChange={(guests) => set({ guests })}
           options={(['rarely', 'sometimes'] as const).map((value) => ({ value, label: t(`find.roommate.guests.${value}`) }))} />
@@ -212,21 +221,17 @@ export default function FindRoommateScreen() {
   );
 }
 
-// The shared frame for every step (declared outside the screen so inputs keep their focus).
+// The shared frame for every step (declared outside the wizard so inputs keep their focus).
 function Frame(props: {
-  step: number; title: string; hint?: string; onBack: () => void; next: () => void; primaryLabel: string;
-  primaryIcon: 'search' | 'arrow-right'; primaryDisabled?: boolean; onSkip?: () => void; children: React.ReactNode;
+  step: number; title: string; hint?: string; onBack?: () => void; onClose?: () => void; next: () => void;
+  primaryLabel: string; primaryIcon: 'search' | 'arrow-right'; primaryDisabled?: boolean; onSkip?: () => void; children: React.ReactNode;
 }) {
-  const { t } = useTranslation();
   return (
-    <>
-      <Stack.Screen options={{ headerShown: false, title: t('find.roommate.screenTitle') }} />
-      <WizardLayout step={props.step} total={TOTAL} title={props.title} hint={props.hint} onBack={props.onBack}
-        onClose={leaveWizard} primaryLabel={props.primaryLabel} primaryIcon={props.primaryIcon}
-        primaryDisabled={props.primaryDisabled} onPrimary={props.next} onSkip={props.onSkip}>
-        {props.children}
-      </WizardLayout>
-    </>
+    <WizardLayout embedded step={props.step} total={ROOMMATE_STEPS} title={props.title} hint={props.hint} onBack={props.onBack}
+      onClose={props.onClose} primaryLabel={props.primaryLabel} primaryIcon={props.primaryIcon}
+      primaryDisabled={props.primaryDisabled} onPrimary={props.next} onSkip={props.onSkip}>
+      {props.children}
+    </WizardLayout>
   );
 }
 

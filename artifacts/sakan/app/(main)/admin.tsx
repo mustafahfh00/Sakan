@@ -48,7 +48,7 @@ function AdminScreen() {
   const reports = useGetAdminReports({ status }, { query: { queryKey: getGetAdminReportsQueryKey({ status }), enabled: isAdmin } });
   const feedback = useGetAdminFeedback({ query: { queryKey: getGetAdminFeedbackQueryKey(), enabled: isAdmin && tab === 'feedback' } });
 
-  if (user && !isAdmin) return <Redirect href="/(tabs)/profile" />;
+  if (user && !isAdmin) return <Redirect href="/profile" />;
 
   const statKeys = ['students', 'owners', 'activeListings', 'openReports', 'conversations', 'messages', 'bannedUsers', 'averageRating', 'assistantQueries'] as const;
 

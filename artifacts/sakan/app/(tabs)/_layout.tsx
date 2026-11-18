@@ -1,22 +1,22 @@
 import React from 'react';
-import { ActivityIndicator, Platform, StyleSheet, useColorScheme, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, useColorScheme, View, type ColorValue } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { BlurView } from 'expo-blur';
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Tabs } from 'expo-router';
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
-import { SymbolView } from 'expo-symbols';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/contexts/AuthContext';
-import { getGetUnreadCountQueryKey, useGetUnreadCount } from '@workspace/api-client-react';
 
 /**
- * THE BOTTOM TAB BAR: Home · Homes · Roommates · Chats · Profile.
- * Each tab is a file in this folder (index.tsx = Home, listings.tsx = Homes, ...).
- * Open to guests: tabs that need an account (Chats, parts of Profile) explain why and offer sign-up.
- * The AI assistant (assistant.tsx) is no longer a tab of its own; Home and Homes open it.
+ * THE BOTTOM TAB BAR — the three main things people come to Sakan for:
+ *   Home            (index.tsx)          → browse every available home
+ *   Find Apartment  (find-apartment.tsx) → the guided apartment search
+ *   Find Roommate   (find-roommate.tsx)  → the guided roommate search
+ * Everything else (messages, profile, my listings, AI assistant, feedback...) is in the header:
+ * the Messages icon and the ☰ menu (components/AppHeader.tsx). Open to guests.
  * Two versions: NativeTabLayout (newest iPhones, "liquid glass" style) and ClassicTabLayout
  * (Android, web and older iPhones). TabLayout at the bottom picks one.
  */
@@ -30,42 +30,27 @@ function NativeTabLayout() {
         <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
         <NativeTabs.Trigger.Label>{t('tabs.home')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="listings">
-        <NativeTabs.Trigger.Icon sf={{ default: 'magnifyingglass', selected: 'magnifyingglass' }} md="search" />
-        <NativeTabs.Trigger.Label>{t('tabs.homes')}</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="find-apartment">
+        <NativeTabs.Trigger.Icon sf={{ default: 'building.2', selected: 'building.2.fill' }} md="apartment" />
+        <NativeTabs.Trigger.Label>{t('tabs.findApartment')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="roommates">
+      <NativeTabs.Trigger name="find-roommate">
         <NativeTabs.Trigger.Icon sf={{ default: 'person.2', selected: 'person.2.fill' }} md="people" />
-        <NativeTabs.Trigger.Label>{t('tabs.roommates')}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t('tabs.findRoommate')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="chat">
-        <NativeTabs.Trigger.Icon sf={{ default: 'bubble.left.and.bubble.right', selected: 'bubble.left.and.bubble.right.fill' }} md="chat_bubble_outline" />
-        <NativeTabs.Trigger.Label>{t('tabs.chat')}</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="account_circle" />
-        <NativeTabs.Trigger.Label>{t('tabs.profile')}</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="assistant" hidden />
     </NativeTabs>
   );
 }
 
-// Standard tab bar (Android / web). Shows a red badge on Chats with the unread message count,
-// asking the server every 30 seconds (only when signed in).
+// Standard tab bar (Android / web).
 function ClassicTabLayout() {
   const { t } = useTranslation();
   const colors = useColors();
   const colorScheme = useColorScheme();
   const insets = useSafeAreaInsets();
-  const { token } = useAuth();
   const isDark = colorScheme === 'dark';
   const isIOS = Platform.OS === 'ios';
   const isWeb = Platform.OS === 'web';
-  const unread = useGetUnreadCount({
-    query: { queryKey: getGetUnreadCountQueryKey(), refetchInterval: 30_000, enabled: Boolean(token) },
-  });
-  const unreadCount = token ? unread.data?.count ?? 0 : 0;
 
   return (
     <Tabs
@@ -74,84 +59,50 @@ function ClassicTabLayout() {
         tabBarInactiveTintColor: colors.mutedForeground,
         headerShown: false,
         tabBarHideOnKeyboard: true,
-        tabBarLabelStyle: { fontFamily: 'Inter_600SemiBold', fontSize: 10, lineHeight: 14, marginTop: 2 },
+        tabBarLabelStyle: { fontFamily: 'Inter_600SemiBold', fontSize: 11, lineHeight: 16, marginTop: 3 },
         tabBarStyle: {
           ...(isIOS ? { position: 'absolute' as const } : {}),
           backgroundColor: isIOS ? 'transparent' : colors.card,
           borderTopWidth: 1,
           borderTopColor: colors.border,
           elevation: 0,
-          // Web: leave room under the labels for the phone's home indicator (components/PhoneFrame.web.tsx).
-          height: isWeb ? 80 : 62 + insets.bottom,
-          paddingTop: 7,
-          paddingBottom: isWeb ? 20 : Math.max(insets.bottom, 7),
+          // Room for the highlighted icon pill + label. Web: also for the phone's home indicator
+          // (components/PhoneFrame.web.tsx).
+          height: isWeb ? 92 : 72 + insets.bottom,
+          paddingTop: 8,
+          paddingBottom: isWeb ? 22 : Math.max(insets.bottom, 10),
         },
         tabBarBackground: () =>
           isIOS ? (
-            <BlurView
-              intensity={100}
-              tint={isDark ? 'dark' : 'light'}
-              style={StyleSheet.absoluteFill}
-            />
+            <BlurView intensity={100} tint={isDark ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
           ) : isWeb ? (
-            <View
-              style={[
-                StyleSheet.absoluteFill,
-                { backgroundColor: colors.background },
-              ]}
-            />
+            <View style={[StyleSheet.absoluteFill, { backgroundColor: colors.card }]} />
           ) : null,
       }}
     >
       <Tabs.Screen
         name="index"
-        options={{
-          title: t('tabs.home'),
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="house" tintColor={color} size={24} />
-            ) : (
-              <Feather name="home" size={22} color={color} />
-            ),
-        }}
+        options={{ title: t('tabs.home'), tabBarIcon: ({ color, focused }) => <TabIcon name="home" color={color} focused={focused} /> }}
       />
       <Tabs.Screen
-        name="listings"
-        options={{
-          title: t('tabs.homes'),
-          tabBarIcon: ({ color }) => <Feather name="search" size={20} color={color} />,
-        }}
+        name="find-apartment"
+        options={{ title: t('tabs.findApartment'), tabBarIcon: ({ color, focused }) => <TabIcon name="search" color={color} focused={focused} /> }}
       />
       <Tabs.Screen
-        name="roommates"
-        options={{
-          title: t('tabs.roommates'),
-          tabBarIcon: ({ color }) => <Feather name="users" size={20} color={color} />,
-        }}
+        name="find-roommate"
+        options={{ title: t('tabs.findRoommate'), tabBarIcon: ({ color, focused }) => <TabIcon name="users" color={color} focused={focused} /> }}
       />
-      <Tabs.Screen
-        name="chat"
-        options={{
-          title: t('tabs.chat'),
-          tabBarIcon: ({ color }) => <Feather name="message-circle" size={20} color={color} />,
-          tabBarBadge: unreadCount > 0 ? (unreadCount > 99 ? '99+' : unreadCount) : undefined,
-          tabBarBadgeStyle: { backgroundColor: colors.destructive, fontFamily: 'Inter_600SemiBold', fontSize: 10 },
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: t('tabs.profile'),
-          tabBarIcon: ({ color }) =>
-            isIOS ? (
-              <SymbolView name="person.crop.circle" tintColor={color} size={22} />
-            ) : (
-              <Feather name="user" size={20} color={color} />
-            ),
-        }}
-      />
-      <Tabs.Screen name="assistant" options={{ href: null }} />
     </Tabs>
+  );
+}
+
+// A tab icon; the selected one sits on a tinted pill so it's obvious where you are.
+function TabIcon({ name, color, focused }: { name: React.ComponentProps<typeof Feather>['name']; color: ColorValue; focused: boolean }) {
+  const colors = useColors();
+  return (
+    <View style={[styles.iconPill, focused && { backgroundColor: colors.secondary }]}>
+      <Feather name={name} size={20} color={color} />
+    </View>
   );
 }
 
@@ -173,3 +124,7 @@ export default function TabLayout() {
   }
   return <ClassicTabLayout />;
 }
+
+const styles = StyleSheet.create({
+  iconPill: { width: 52, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+});
