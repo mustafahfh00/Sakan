@@ -34,6 +34,7 @@ import type {
   FeedbackInput,
   GetAdminReportsParams,
   GetMessagesParams,
+  GetRecommendedListingsParams,
   GetRoommateParams,
   HealthStatus,
   ListingDetail,
@@ -925,20 +926,36 @@ export function useGetMyListings<TData = Awaited<ReturnType<typeof getMyListings
 
 
 
-export const getGetRecommendedListingsUrl = () => {
+export const getGetRecommendedListingsUrl = (params?: GetRecommendedListingsParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
+    const explodeParameters = ["areaIds"];
 
+    if (Array.isArray(value) && explodeParameters.includes(key)) {
+      value.forEach((v) => {
+        normalizedParams.append(key, v === null ? 'null' : String(v));
+      });
+      return;
+    }
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
-  return `/api/listings/recommended`
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/listings/recommended?${stringifiedParams}` : `/api/listings/recommended`
 }
 
 /**
+ * basedOn=profile (default) uses the roommate profile and the user's university. basedOn=answers uses only the answers given in the "Homes picked for you" questions (missing = no preference); they are never saved.
  * @summary Listings picked for you (budget, preferred areas, distance to your university)
  */
-export const getRecommendedListings = async ( options?: Parameters<typeof customFetch>[1]): Promise<RecommendedListing[]> => {
+export const getRecommendedListings = async (params?: GetRecommendedListingsParams, options?: Parameters<typeof customFetch>[1]): Promise<RecommendedListing[]> => {
 
-  return customFetch<RecommendedListing[]>(getGetRecommendedListingsUrl(),
+  return customFetch<RecommendedListing[]>(getGetRecommendedListingsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -951,23 +968,23 @@ export const getRecommendedListings = async ( options?: Parameters<typeof custom
 
 
 
-export const getGetRecommendedListingsQueryKey = () => {
+export const getGetRecommendedListingsQueryKey = (params?: GetRecommendedListingsParams,) => {
     return [
-    `/api/listings/recommended`
+    `/api/listings/recommended`, ...(params ? [params] : [])
     ] as const;
     }
 
 
-export const getGetRecommendedListingsQueryOptions = <TData = Awaited<ReturnType<typeof getRecommendedListings>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRecommendedListings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getGetRecommendedListingsQueryOptions = <TData = Awaited<ReturnType<typeof getRecommendedListings>>, TError = ErrorType<ErrorEnvelope>>(params?: GetRecommendedListingsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRecommendedListings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
 
-  const queryKey =  queryOptions?.queryKey ?? getGetRecommendedListingsQueryKey();
+  const queryKey =  queryOptions?.queryKey ?? getGetRecommendedListingsQueryKey(params);
 
 
 
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRecommendedListings>>> = ({ signal }) => getRecommendedListings({ signal, ...requestOptions });
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRecommendedListings>>> = ({ signal }) => getRecommendedListings(params, { signal, ...requestOptions });
 
 
 
@@ -977,19 +994,19 @@ const {query: queryOptions, request: requestOptions} = options ?? {};
 }
 
 export type GetRecommendedListingsQueryResult = NonNullable<Awaited<ReturnType<typeof getRecommendedListings>>>
-export type GetRecommendedListingsQueryError = ErrorType<unknown>
+export type GetRecommendedListingsQueryError = ErrorType<ErrorEnvelope>
 
 
 /**
  * @summary Listings picked for you (budget, preferred areas, distance to your university)
  */
 
-export function useGetRecommendedListings<TData = Awaited<ReturnType<typeof getRecommendedListings>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRecommendedListings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export function useGetRecommendedListings<TData = Awaited<ReturnType<typeof getRecommendedListings>>, TError = ErrorType<ErrorEnvelope>>(
+ params?: GetRecommendedListingsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRecommendedListings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
-  const queryOptions = getGetRecommendedListingsQueryOptions(options)
+  const queryOptions = getGetRecommendedListingsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

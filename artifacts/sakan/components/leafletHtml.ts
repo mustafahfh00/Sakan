@@ -15,6 +15,11 @@ const DEFAULT_CENTER = [35.5617, 45.4329];
 /**
  * A self-contained Leaflet page (the proposal's mapping choice): OpenStreetMap
  * tiles, no API key. Marker taps are posted back as {type: 'marker', id}.
+ *
+ * The map gets a starting view BEFORE anything is added, and the area to show is worked out from the
+ * plain coordinates. (Measuring the shaded circles before the map had a view crashed Leaflet with
+ * "layerPointToLatLng", which left the map grey with no tiles.) It also re-measures itself whenever its
+ * box changes size, e.g. when it appears after switching from list to map.
  */
 export function buildLeafletHtml(markers: MapMarker[], colors: { primary: string; accent: string }): string {
   // Escape "<" so a listing title can never close the <script> tag.
@@ -28,7 +33,8 @@ export function buildLeafletHtml(markers: MapMarker[], colors: { primary: string
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 var markers = ${data};
-var map = L.map('map', { zoomControl: true });
+// A view first (Sulaimani), so the map always has tiles and the layers below can be measured.
+var map = L.map('map', { zoomControl: true }).setView(${JSON.stringify(DEFAULT_CENTER)}, 13);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   maxZoom: 19, attribution: '&copy; OpenStreetMap contributors'
 }).addTo(map);
@@ -50,8 +56,25 @@ var layers = markers.map(function (m) {
   layer.on('click', function () { send(m.id); });
   return layer.addTo(map);
 });
-if (markers.length === 1) map.setView([markers[0].lat, markers[0].lng], 15);
-else if (markers.length > 1) map.fitBounds(L.featureGroup(layers).getBounds().pad(0.15));
-else map.setView(${JSON.stringify(DEFAULT_CENTER)}, 13);
+// Show every pin: one pin → zoom in on it; several → fit them all (from the coordinates themselves).
+function fit() {
+  if (markers.length === 1) map.setView([markers[0].lat, markers[0].lng], 15);
+  else if (markers.length > 1) {
+    var bounds = L.latLngBounds(markers.map(function (m) { return [m.lat, m.lng]; }));
+    map.fitBounds(bounds.pad(0.15), { maxZoom: 16 });
+  }
+}
+fit();
+// If the map's box changes size (shown after being hidden, phone rotated...), redraw and re-fit once
+// it has a real size, so it never stays grey.
+var sized = false;
+if (window.ResizeObserver) {
+  new ResizeObserver(function () {
+    var box = document.getElementById('map');
+    if (!box.clientWidth || !box.clientHeight) return;
+    map.invalidateSize();
+    if (!sized) { sized = true; fit(); }
+  }).observe(document.getElementById('map'));
+}
 </script></body></html>`;
 }

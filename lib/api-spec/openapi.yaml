@@ -290,16 +290,38 @@ paths:
       operationId: getRecommendedListings
       tags: [listings]
       summary: Listings picked for you (budget, preferred areas, distance to your university)
+      description: >-
+        basedOn=profile (default) uses the roommate profile and the user's university. basedOn=answers
+        uses only the answers given in the "Homes picked for you" questions (missing = no preference);
+        they are never saved.
       security:
         - bearerAuth: []
+      parameters:
+        - name: basedOn
+          in: query
+          required: false
+          schema: { type: string, enum: [profile, answers], default: profile }
+        - $ref: "#/components/parameters/CriteriaBudgetMin"
+        - $ref: "#/components/parameters/CriteriaBudgetMax"
+        - $ref: "#/components/parameters/AreaIds"
+        - { name: universityId, in: query, required: false, description: Measure distances from this university, schema: { type: integer, minimum: 1 } }
+        - { name: groupSize, in: query, required: false, description: People who will live together, schema: { type: integer, minimum: 1, maximum: 10 } }
+        - { name: type, in: query, required: false, schema: { $ref: "#/components/schemas/ListingType" } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 30, default: 10 } }
       responses:
         "200":
-          description: Up to 10 listings, best first
+          description: Up to `limit` listings, best first
           content:
             application/json:
               schema:
                 type: array
                 items: { $ref: "#/components/schemas/RecommendedListing" }
+        "400":
+          description: Invalid answers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
   /listings/{listingId}:
     parameters:
       - { name: listingId, in: path, required: true, schema: { type: string, format: uuid } }

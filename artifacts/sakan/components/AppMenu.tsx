@@ -2,7 +2,7 @@
  * THE HAMBURGER MENU — everything that isn't one of the three main tabs, in small groups:
  *
  *   Account         My profile · Roommate profile (students) · My listings · Post a listing
- *   Services        Messages · AI housing assistant
+ *   Services        Messages · Homes picked for you · AI housing assistant
  *   Support         Send feedback · Blocked people
  *   Administration  Admin dashboard (admins only)
  *   Log out
@@ -43,11 +43,11 @@ export function AppMenu({ visible, onClose }: { visible: boolean; onClose: () =>
     onClose();
     router.push(href);
   };
-  // After signing in, come back to the screen the menu was opened from.
-  const auth = (mode: 'login' | 'register', reason?: string) => () => {
+  // After signing in, come back to the screen the menu was opened from (or carry on to `continueTo`).
+  const auth = (mode: 'login' | 'register', reason?: string, continueTo?: string) => () => {
     setInstant(true);
     onClose();
-    openAuth(mode, { reason, returnTo: pathname });
+    openAuth(mode, { reason, returnTo: pathname, continueTo });
   };
   const logOut = () => {
     onClose();
@@ -81,6 +81,7 @@ export function AppMenu({ visible, onClose }: { visible: boolean; onClose: () =>
           title: t('menu.services'),
           items: [
             { key: 'messages', icon: 'message-circle', label: t('menu.messages'), onPress: go('/messages'), badge: unread },
+            { key: 'recommend', icon: 'star', label: t('menu.recommend'), onPress: go('/recommend') },
             { key: 'assistant', icon: 'zap', label: t('menu.assistant'), onPress: go('/assistant') },
           ],
         },
@@ -101,6 +102,7 @@ export function AppMenu({ visible, onClose }: { visible: boolean; onClose: () =>
           key: 'services',
           title: t('menu.services'),
           items: [
+            { key: 'recommend', icon: 'star', label: t('menu.recommend'), onPress: auth('register', t('gate.reason.recommend'), '/recommend') },
             { key: 'assistant', icon: 'zap', label: t('menu.assistant'), onPress: go('/assistant') },
             { key: 'post-listing', icon: 'plus-square', label: t('menu.postListing'), onPress: auth('register', t('gate.reason.postListing')) },
           ],

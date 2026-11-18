@@ -10,6 +10,7 @@ import type {
   Amenity,
   Currency,
   Furnished,
+  GetRecommendedListingsParams,
   GetRoommateParams,
   ListingType,
   PreviewRoommatesParams,
@@ -219,6 +220,58 @@ export function roommateChips(c: RoommateCriteria, t: TFunction, lookup: Lookup)
   if (c.guests) chips.push({ key: 'guests', label: t(`find.roommate.guests.${c.guests}`), step: 5, remove: { guests: undefined } });
   if (c.quietStudy) chips.push({ key: 'quiet', label: t('find.roommate.quiet'), step: 5, remove: { quietStudy: undefined } });
   if (c.noPets) chips.push({ key: 'pets', label: t('find.roommate.noPets'), step: 5, remove: { noPets: undefined } });
+  return chips;
+}
+
+// ---------------------------------------------------------------- "Homes picked for you"
+
+/** The answers to the recommendation questions (components/RecommendWizard.tsx). Never saved to the profile. */
+export type RecommendCriteria = {
+  budgetMin?: number; // per person, IQD
+  budgetMax?: number;
+  areaIds?: number[]; // empty / missing = anywhere
+  universityId?: number | null; // null = distance doesn't matter
+  groupSize?: number;
+  type?: ListingType;
+};
+
+/** GET /api/listings/recommended with ONLY these answers (basedOn=answers). */
+export function recommendParams(c: RecommendCriteria, limit = 10): GetRecommendedListingsParams {
+  return {
+    basedOn: 'answers',
+    budgetMin: c.budgetMin,
+    budgetMax: c.budgetMax,
+    areaIds: c.areaIds?.length ? c.areaIds : undefined,
+    universityId: c.universityId ?? undefined,
+    groupSize: c.groupSize,
+    type: c.type,
+    limit,
+  };
+}
+
+export type RecommendChip = { key: string; label: string; step: number };
+
+/** The answers as short chips ("Up to 350,000 IQD", "Goizha", "Near AUIS", "2 people · Apartment"). */
+export function recommendChips(c: RecommendCriteria, t: TFunction, lookup: Lookup): RecommendChip[] {
+  const chips: RecommendChip[] = [];
+  if (c.budgetMin != null || c.budgetMax != null) {
+    const label =
+      c.budgetMin != null && c.budgetMax != null
+        ? `${formatRent(c.budgetMin, 'IQD')} – ${formatRent(c.budgetMax, 'IQD')}`
+        : c.budgetMax != null
+          ? t('find.chip.upTo', { amount: formatRent(c.budgetMax, 'IQD') })
+          : t('find.chip.from', { amount: formatRent(c.budgetMin!, 'IQD') });
+    chips.push({ key: 'budget', label, step: 1 });
+  }
+  if (c.areaIds?.length) {
+    const names = c.areaIds.map((id) => lookup.neighborhoodName(id)).filter(Boolean) as string[];
+    chips.push({ key: 'areas', label: names.length > 2 ? t('find.roommate.chip.areas', { count: names.length }) : names.join(', '), step: 2 });
+  }
+  if (c.universityId != null) {
+    chips.push({ key: 'university', label: t('find.chip.near', { name: lookup.universityName(c.universityId) ?? '' }), step: 3 });
+  }
+  if (c.groupSize && c.groupSize > 1) chips.push({ key: 'people', label: t('find.chip.people', { count: c.groupSize }), step: 4 });
+  if (c.type) chips.push({ key: 'type', label: t(`listings.type.${c.type}`), step: 4 });
   return chips;
 }
 

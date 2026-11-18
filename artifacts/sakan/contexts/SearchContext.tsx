@@ -11,7 +11,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import type { HousingCriteria, RoommateCriteria, SearchMode } from '@/utils/search';
+import type { HousingCriteria, RecommendCriteria, RoommateCriteria, SearchMode } from '@/utils/search';
 
 const STORAGE_KEY = 'sakan_last_search_v1';
 
@@ -20,18 +20,21 @@ type SearchState = {
   housingMode: SearchMode;
   roommate: RoommateCriteria;
   roommateMode: SearchMode;
+  /** Answers to "Homes picked for you" (null = not answered yet). */
+  recommend: RecommendCriteria | null;
 };
 
 type SearchContextValue = SearchState & {
   /** Replace the housing search (mode 'guided' after the questions, 'browse' for "show everything"). */
   setHousing: (criteria: HousingCriteria, mode?: SearchMode) => void;
   setRoommate: (criteria: RoommateCriteria, mode?: SearchMode) => void;
+  setRecommend: (answers: RecommendCriteria | null) => void;
   /** Forget the search and go back to the guided start. */
   resetHousing: () => void;
   resetRoommate: () => void;
 };
 
-const EMPTY: SearchState = { housing: {}, housingMode: 'none', roommate: {}, roommateMode: 'none' };
+const EMPTY: SearchState = { housing: {}, housingMode: 'none', roommate: {}, roommateMode: 'none', recommend: null };
 
 const SearchContext = createContext<SearchContextValue | null>(null);
 
@@ -68,12 +71,13 @@ export function SearchProvider({ children }: { children: React.ReactNode }) {
     (criteria: RoommateCriteria, mode: SearchMode = 'guided') => setState((s) => ({ ...s, roommate: criteria, roommateMode: mode })),
     [],
   );
+  const setRecommend = useCallback((answers: RecommendCriteria | null) => setState((s) => ({ ...s, recommend: answers })), []);
   const resetHousing = useCallback(() => setState((s) => ({ ...s, housing: {}, housingMode: 'none' })), []);
   const resetRoommate = useCallback(() => setState((s) => ({ ...s, roommate: {}, roommateMode: 'none' })), []);
 
   const value = useMemo<SearchContextValue>(
-    () => ({ ...state, setHousing, setRoommate, resetHousing, resetRoommate }),
-    [state, setHousing, setRoommate, resetHousing, resetRoommate],
+    () => ({ ...state, setHousing, setRoommate, setRecommend, resetHousing, resetRoommate }),
+    [state, setHousing, setRoommate, setRecommend, resetHousing, resetRoommate],
   );
   return <SearchContext.Provider value={value}>{children}</SearchContext.Provider>;
 }

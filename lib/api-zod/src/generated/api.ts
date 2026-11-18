@@ -425,8 +425,38 @@ export const GetMyListingsResponse = zod.array(GetMyListingsResponseItem)
 
 
 /**
+ * basedOn=profile (default) uses the roommate profile and the user's university. basedOn=answers uses only the answers given in the "Homes picked for you" questions (missing = no preference); they are never saved.
  * @summary Listings picked for you (budget, preferred areas, distance to your university)
  */
+export const getRecommendedListingsQueryBasedOnDefault = `profile`;
+export const getRecommendedListingsQueryBudgetMinMin = 0;
+export const getRecommendedListingsQueryBudgetMinMax = 100000000;
+
+export const getRecommendedListingsQueryBudgetMaxMin = 0;
+export const getRecommendedListingsQueryBudgetMaxMax = 100000000;
+
+
+export const getRecommendedListingsQueryAreaIdsMax = 10;
+
+
+export const getRecommendedListingsQueryGroupSizeMax = 10;
+
+export const getRecommendedListingsQueryLimitDefault = 10;
+export const getRecommendedListingsQueryLimitMax = 30;
+
+
+
+export const GetRecommendedListingsQueryParams = zod.object({
+  "basedOn": zod.enum(['profile', 'answers']).default(getRecommendedListingsQueryBasedOnDefault),
+  "budgetMin": zod.coerce.number().int().min(getRecommendedListingsQueryBudgetMinMin).max(getRecommendedListingsQueryBudgetMinMax).optional(),
+  "budgetMax": zod.coerce.number().int().min(getRecommendedListingsQueryBudgetMaxMin).max(getRecommendedListingsQueryBudgetMaxMax).optional(),
+  "areaIds": zod.array(zod.coerce.number().int().min(1)).max(getRecommendedListingsQueryAreaIdsMax).optional().describe('Neighborhoods I\'d like to live in for this search'),
+  "universityId": zod.coerce.number().int().min(1).optional().describe('Measure distances from this university'),
+  "groupSize": zod.coerce.number().int().min(1).max(getRecommendedListingsQueryGroupSizeMax).optional().describe('People who will live together'),
+  "type": zod.enum(['apartment', 'private_room', 'shared_room']).optional(),
+  "limit": zod.coerce.number().int().min(1).max(getRecommendedListingsQueryLimitMax).default(getRecommendedListingsQueryLimitDefault)
+})
+
 export const GetRecommendedListingsResponseItem = zod.object({
   "listing": zod.object({
   "id": zod.string().uuid(),

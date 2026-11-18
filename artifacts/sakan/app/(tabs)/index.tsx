@@ -16,7 +16,7 @@ import { AppHeader } from '@/components/AppHeader';
 import { openAuth } from '@/components/AuthGate';
 import { ChipSelect } from '@/components/ChipSelect';
 import { ListingCard } from '@/components/ListingCard';
-import { RecommendedListings } from '@/components/RecommendedListings';
+import { RecommendationsCard } from '@/components/RecommendedListings';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { getErrorMessage } from '@/utils/errors';
@@ -27,8 +27,8 @@ import { hasSeenWelcome, markWelcomeSeen } from '@/utils/onboarding';
  * narrowed by anything saved in the profile (the student's university only adds the distance shown
  * on each card). Light controls only: a search box and a sort order. For a focused search there's
  * the Find Apartment tab.
- * Signed-in students also see "Recommended for you" as a clearly labelled extra row (hidden while
- * searching); it never replaces or filters the feed.
+ * At the top: "Homes picked for you" (components/RecommendedListings.tsx) — answer 4 questions and get
+ * recommendations with the reasons. It is a separate, labelled card and never filters the feed.
  * Guests see a small, dismissible introduction to Sakan at the top.
  * Listings load 20 at a time as you scroll. GET /api/listings is public.
  */
@@ -93,25 +93,28 @@ export default function HomeFeed() {
   const header = (
     <View style={styles.headerBlock}>
       {!token && !introDismissed ? (
-        <View testID="home-intro" style={[styles.intro, { backgroundColor: colors.primary }]}>
+        <View testID="home-intro" style={[styles.intro, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Pressable testID="home-intro-dismiss" accessibilityRole="button" accessibilityLabel={t('common.close')} onPress={dismissIntro}
             hitSlop={10} style={styles.introClose}>
-            <Feather name="x" size={17} color={colors.primaryForeground} />
+            <Feather name="x" size={17} color={colors.mutedForeground} />
           </Pressable>
-          <Text style={[styles.introTitle, { color: colors.primaryForeground }]}>{t('feed.introTitle')}</Text>
-          <Text style={[styles.introBody, { color: colors.primaryForeground }]}>{t('feed.introBody')}</Text>
+          <Text style={[styles.introTitle, { color: colors.foreground }]}>{t('feed.introTitle')}</Text>
+          <Text style={[styles.introBody, { color: colors.mutedForeground }]}>{t('feed.introBody')}</Text>
           <View style={styles.introButtons}>
             <Pressable testID="home-intro-register" accessibilityRole="button" onPress={() => openAuth('register', { returnTo: '/' })}
-              style={[styles.introButton, { backgroundColor: colors.accent }]}>
-              <Text style={[styles.introButtonText, { color: colors.accentForeground }]}>{t('menu.register')}</Text>
+              style={[styles.introButton, { backgroundColor: colors.primary }]}>
+              <Text style={[styles.introButtonText, { color: colors.primaryForeground }]}>{t('menu.register')}</Text>
             </Pressable>
             <Pressable testID="home-intro-login" accessibilityRole="button" onPress={() => openAuth('login', { returnTo: '/' })}
-              style={[styles.introButton, styles.introOutline, { borderColor: colors.primaryForeground + '80' }]}>
-              <Text style={[styles.introButtonText, { color: colors.primaryForeground }]}>{t('menu.login')}</Text>
+              style={[styles.introButton, styles.introOutline, { borderColor: colors.primary }]}>
+              <Text style={[styles.introButtonText, { color: colors.primary }]}>{t('menu.login')}</Text>
             </Pressable>
           </View>
         </View>
       ) : null}
+
+      {/* Homes picked for you: obvious, at the top; hidden while typing a search so results stay in focus. */}
+      {!q ? <RecommendationsCard /> : null}
 
       <View style={[styles.searchBox, { backgroundColor: colors.card, borderColor: colors.input }]}>
         <Feather name="search" size={16} color={colors.mutedForeground} />
@@ -134,7 +137,6 @@ export default function HomeFeed() {
       <ChipSelect testID="feed-sort" options={sortValues.map((value) => ({ value, label: t(`feed.sort.${value}`) }))}
         value={params.sort} onChange={(value) => value && setSort(value)} />
 
-      {token && user?.role === 'student' && !q ? <RecommendedListings /> : null}
 
       <View style={styles.feedTitleRow}>
         <Text style={[styles.feedTitle, { color: colors.foreground }]}>{q ? t('feed.resultsFor', { q }) : t('feed.title')}</Text>
@@ -210,10 +212,10 @@ function Separator() {
 const styles = StyleSheet.create({
   list: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 30 },
   headerBlock: { gap: 12, marginBottom: 14 },
-  intro: { borderRadius: 22, padding: 18, gap: 8 },
+  intro: { borderRadius: 22, borderWidth: 1, padding: 16, gap: 7 },
   introClose: { position: 'absolute', right: 12, top: 12, zIndex: 1 },
-  introTitle: { fontFamily: 'Inter_700Bold', fontSize: 19, lineHeight: 25, letterSpacing: -0.3, paddingRight: 24 },
-  introBody: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19, opacity: 0.9 },
+  introTitle: { fontFamily: 'Inter_700Bold', fontSize: 17, lineHeight: 23, letterSpacing: -0.3, paddingRight: 24 },
+  introBody: { fontFamily: 'Inter_400Regular', fontSize: 13, lineHeight: 19 },
   introButtons: { flexDirection: 'row', gap: 8, marginTop: 6 },
   introButton: { flex: 1, minHeight: 42, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   introOutline: { borderWidth: 1.5 },

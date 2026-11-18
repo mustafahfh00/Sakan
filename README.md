@@ -14,7 +14,7 @@ SE 491 capstone project, American University of Iraq, Sulaimani.
 | 4. Roommate finder | Lifestyle profile and 0–100 compatibility matching that explains *why* two students match; each search sets its own budget, areas and "what matters" |
 | 5. Messaging | One-to-one chats with owners and roommates, unread badges, shared listing cards, blocking |
 | 6. AI housing assistant | Describe what you need in your own words; uses the OpenAI API when configured, a built-in parser otherwise |
-| Recommendations | "Recommended for you" from budget, areas, distance and freshness |
+| Recommendations | "Homes picked for you" at the top of Home: 4 quick questions, then homes ranked by budget, area, distance to your university, freshness and group size, with the reasons |
 | Location | Leaflet/OpenStreetMap maps with distance to universities; exact address only if the owner allows it |
 | Safety | Report listings, people or messages; admin dashboard to dismiss, remove, delete or ban; user feedback |
 

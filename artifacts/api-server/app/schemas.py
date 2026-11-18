@@ -397,6 +397,27 @@ class ListingSearchParams(BaseModel):
         return self
 
 
+# GET /api/listings/recommended?... — what the recommendations are based on.
+#   basedOn=profile (default): the roommate profile's budget/areas and the student's own university.
+#   basedOn=answers: ONLY the answers given in the "Homes picked for you" questions (missing = no
+#   preference). The answers are never saved to the profile.
+class RecommendationParams(BaseModel):
+    basedOn: Literal["profile", "answers"] = "profile"
+    budgetMin: Annotated[int, Field(ge=0, le=100_000_000)] | None = None
+    budgetMax: Annotated[int, Field(ge=0, le=100_000_000)] | None = None
+    areaIds: Annotated[list[NeighborhoodId], Field(max_length=10)] | None = None
+    universityId: UniversityId | None = None
+    groupSize: Annotated[int, Field(ge=1, le=10)] | None = None
+    type: ListingType | None = None
+    limit: Annotated[int, Field(ge=1, le=30)] = 10
+
+    @model_validator(mode="after")
+    def _budget_order(self) -> "RecommendationParams":
+        if self.budgetMin is not None and self.budgetMax is not None and self.budgetMax < self.budgetMin:
+            raise ValueError("Maximum budget can't be less than minimum budget.")
+        return self
+
+
 # One "Recommended for you" item: the listing + why it was recommended.
 class RecommendedListing(BaseModel):
     listing: ListingSummary

@@ -119,6 +119,9 @@ def test_social_and_admin_responses_validate_against_spec(client, make_user, mak
     listing = post_listing(owner)
     for item in client.get("/api/listings/recommended", headers=a).json():
         assert_matches("RecommendedListing", item)
+    answers = {"basedOn": "answers", "budgetMax": 400000, "areaIds": [neighborhoods["Goizha"]], "groupSize": 2, "type": "private_room"}
+    for item in client.get("/api/listings/recommended", headers=a, params=answers).json():
+        assert_matches("RecommendedListing", item)
 
     conversation = client.post("/api/conversations", headers=a, json={"userId": user_id(client, owner), "listingId": listing["id"]}).json()
     assert_matches("Conversation", conversation)

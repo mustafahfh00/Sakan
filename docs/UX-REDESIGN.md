@@ -4,7 +4,79 @@ The professor's feedback was that Sakan felt confusing and overwhelming. It show
 
 The core idea: Sakan should feel like a guided service, not a database to figure out. A student opens the app, understands what it offers, answers a few questions and gets relevant results. They can search differently tomorrow without touching their profile, and explore before being asked to register.
 
-There were two rounds of feedback. **Round 2** (directly below) reorganised the navigation: a Home feed, three tabs, a header with a Messages shortcut, and a hamburger menu. It replaces the navigation, Home screen and welcome screen described in **Round 1**. Everything else from Round 1 still applies: guided searches, guest browsing, progressive registration, search criteria kept separate from the profile, and the backend changes.
+There were three rounds of feedback. **Round 3** (directly below) brought recommendations back to the top of Home and fixed the maps. **Round 2** reorganised the navigation: a Home feed, three tabs, a header with a Messages shortcut, and a hamburger menu. It replaces the navigation, Home screen and welcome screen described in **Round 1**. Everything else from Round 1 still applies: guided searches, guest browsing, progressive registration, search criteria kept separate from the profile, and the backend changes.
+
+---
+
+# Round 3: "Homes picked for you" on Home, and working maps
+
+## R3.1 Recommendations: questions first, then the picks
+
+**What was wrong.** "Recommended for you" still existed, but almost nobody could see it. It appeared only for signed-in students who had already filled in a roommate profile, and it could only use that profile's budget and areas.
+
+**What it is now.** An obvious, tappable card at the very top of Home, above the search box. It is also in the ☰ menu under Services.
+
+1. **Card: "Homes picked for you".** "Answer 4 quick questions… and we'll recommend the homes that suit you best, with the reasons why." The button is **Get my recommendations**. Guests are asked to create a free account, then go straight on to the questions.
+2. **Four questions** (`components/RecommendWizard.tsx`), with the same step layout as the other searches (Step X of 4, Back, Skip, Continue):
+
+   | Step | Question | Options |
+   |---|---|---|
+   | 1 | What's your monthly budget? (your share) | Ranges · "My usual budget" *(from your profile)* · Custom · No limit |
+   | 2 | Where would you like to live? | Anywhere · "My usual areas" *(from your profile)* · Pick neighborhoods |
+   | 3 | Which university should it be close to? | Every university, with **yours pre-selected** · Distance doesn't matter |
+   | 4 | Who's moving in, and what kind of place? | Just me / 2 / 3 / 4+ · Any / Apartment / Private room / Shared room |
+
+3. **Results** (`app/(main)/recommend.tsx`):
+   - Ranked "Pick #1, #2…", each with the reasons it was picked: *In your budget · Your area · Near your university · Recently confirmed · Fits your group*.
+   - Your answers appear as chips. Tap one to change only that answer, or tap **Change answers** to go through them again.
+4. **Back on Home,** the card turns into **Recommended for you**. It shows a summary of your answers, your top picks in a row, **See all picks** and **Change answers**.
+
+**How the ranking works.** This is the existing server algorithm, now fed by the answers:
+- Budget fit gives +40. For a whole apartment, the rent is split across the group.
+- Being in a chosen area gives +25.
+- Within 2 km of the university gives +20, or +10 within 5 km.
+- Being confirmed in the last 14 days gives +10.
+- Room for the whole group gives +5.
+
+Your answers are kept on this device only (`SearchContext`) and are **never saved to your profile**. Recommendations never filter the Home feed.
+
+**Backend.** `GET /api/listings/recommended` takes new optional parameters:
+- `basedOn=answers` means "use only these answers".
+- `budgetMin`, `budgetMax`, `areaIds[]`, `universityId`, `groupSize`, `type` and `limit`.
+
+Without `basedOn=answers`, it works exactly as before, from the profile. The endpoint still requires an account. It is covered by the new `tests/test_recommendations.py`:
+- Answers drive the ranking, even without a roommate profile.
+- Answers never change the profile.
+- The type and group-size options work.
+- Invalid answers are rejected.
+- Signing in is still required.
+
+## R3.2 Maps
+
+**The bug.** The Find Apartment map (List → Map) stayed grey with no streets, and the page logged `layerPointToLatLng`. The map page calculated the area to show from the shaded circles before the map had a starting position. Leaflet can't measure a circle at that point, so it crashed before loading any tiles. The listing page's map usually worked only because it often has a single pin. The same page runs inside the phone app's WebView, so phones were affected too.
+
+**The fix** (`components/leafletHtml.ts`):
+- The map gets a starting view (Sulaimani) before anything is added.
+- The area to show is worked out from the plain coordinates.
+- A `ResizeObserver` redraws and re-fits the map whenever its box changes size, so it never stays grey.
+
+**Tested in the browser:**
+- The Find Apartment map loads tiles and draws every home.
+- Tapping a home on the map opens that listing.
+- The listing-page map loads tiles.
+- No page errors.
+
+## R3.3 Tests (round 3)
+
+- **API:** all 120 tests pass.
+- **Typecheck:** passes.
+- **Browser test:** 29 of 29 steps pass in Edge at phone size. Everything from round 2, plus:
+  - The recommendation card sits above the feed, and a guest is asked to sign up.
+  - A signed-in user answers the 4 questions, gets ranked picks with reasons, and a chip edits one answer.
+  - Home then shows the picks.
+  - The three map checks above.
+
+The map fix only touches the shared map page, but it was **not tested on a physical phone** here.
 
 ---
 

@@ -34,6 +34,8 @@ export * from './furnished';
 export * from './genderPreference';
 export * from './getAdminReportsParams';
 export * from './getMessagesParams';
+export * from './getRecommendedListingsBasedOn';
+export * from './getRecommendedListingsParams';
 export * from './getRoommateParams';
 export * from './guestFrequency';
 export * from './healthStatus';

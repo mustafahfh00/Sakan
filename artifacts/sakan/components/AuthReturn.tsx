@@ -13,12 +13,13 @@ import { useColors } from '@/hooks/useColors';
 import { markWelcomeSeen } from '@/utils/onboarding';
 
 export function useAuthReturn() {
-  const { returnTo, reason } = useLocalSearchParams<{ returnTo?: string; reason?: string }>();
+  const { returnTo, reason, continueTo } = useLocalSearchParams<{ returnTo?: string; reason?: string; continueTo?: string }>();
 
-  /** After login/register: back to the screen that asked for an account, or Home. */
+  /** After login/register: on to `continueTo`, or back to the screen that asked for an account, or Home. */
   const finish = () => {
     markWelcomeSeen();
-    if (returnTo && router.canGoBack()) router.back();
+    if (continueTo) router.replace(continueTo as Href);
+    else if (returnTo && router.canGoBack()) router.back();
     else router.replace((returnTo || '/(tabs)') as Href);
   };
 
@@ -27,6 +28,7 @@ export function useAuthReturn() {
     const params: Record<string, string> = {};
     if (reason) params.reason = reason;
     if (returnTo) params.returnTo = returnTo;
+    if (continueTo) params.continueTo = continueTo;
     router.replace({ pathname: mode === 'login' ? '/(auth)/login' : '/(auth)/register', params });
   };
 

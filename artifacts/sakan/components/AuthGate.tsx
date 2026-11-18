@@ -22,11 +22,16 @@ import { useColors } from '@/hooks/useColors';
 
 type Icon = React.ComponentProps<typeof Feather>['name'];
 
-/** Open the login or sign-up screen. `returnTo` = where to come back to after it succeeds. */
-export function openAuth(mode: 'login' | 'register', options: { reason?: string; returnTo?: string } = {}) {
+/**
+ * Open the login or sign-up screen.
+ *   returnTo   = go back to this screen after it succeeds (it is underneath, so we just go back).
+ *   continueTo = carry on to this screen afterwards (e.g. the recommendation questions).
+ */
+export function openAuth(mode: 'login' | 'register', options: { reason?: string; returnTo?: string; continueTo?: string } = {}) {
   const params: Record<string, string> = {};
   if (options.reason) params.reason = options.reason;
   if (options.returnTo) params.returnTo = options.returnTo;
+  if (options.continueTo) params.continueTo = options.continueTo;
   router.push({ pathname: mode === 'login' ? '/(auth)/login' : '/(auth)/register', params });
 }
 

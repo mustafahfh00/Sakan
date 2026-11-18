@@ -30,6 +30,7 @@ from ..schemas import (
     ListingSearchParams,
     ListingSummary,
     ListingUpdate,
+    RecommendationParams,
     RecommendedListing,
 )
 
@@ -93,19 +94,29 @@ async def get_my_listings(user_id: CurrentUserId, session: SessionDep) -> list[L
     return await listings.my_listings(session, viewer.id)
 
 
-# RECOMMENDED FOR YOU: uses my gender and my roommate profile (budget, areas), if I have one.
+# RECOMMENDED FOR YOU: uses my gender, plus either my roommate profile (budget, areas) and my
+# university, or — with basedOn=answers — only the answers to the "Homes picked for you" questions.
+# Signed-in users only. Nothing here is saved.
 @router.get(
     "/listings/recommended",
     operation_id="getRecommendedListings",
     summary="Listings picked for you (budget, preferred areas, distance to your university)",
-    responses=error_responses(401, 403),
+    responses=error_responses(400, 401, 403),
 )
-async def get_recommended_listings(user_id: CurrentUserId, session: SessionDep) -> list[RecommendedListing]:
+async def get_recommended_listings(
+    params: Annotated[RecommendationParams, Query()], user_id: CurrentUserId, session: SessionDep
+) -> list[RecommendedListing]:
     # Declared before /listings/{listingId} so "recommended" isn't read as an id.
     viewer = await active_user(session, user_id)
     gender = await session.scalar(select(User.gender).where(User.id == viewer.id))
-    profile = await session.get(RoommateProfile, viewer.id)
-    return await listings.recommended(session, viewer, profile, gender)
+    if params.basedOn == "answers":
+        prefs = listings.Preferences(params.budgetMin, params.budgetMax, list(params.areaIds or []), params.groupSize or 1)
+        university_id = params.universityId
+    else:
+        profile = await session.get(RoommateProfile, viewer.id)
+        prefs = listings.Preferences.from_profile(profile) if profile else None
+        university_id = viewer.university_id
+    return await listings.recommended(session, viewer, prefs, gender, university_id, params.type, params.limit)
 
 
 # ONE LISTING'S PAGE (visibility rules are in listings.detail).

@@ -1131,6 +1131,51 @@ export const SearchListingsSort = {
   recently_confirmed: 'recently_confirmed',
 } as const;
 
+export type GetRecommendedListingsParams = {
+basedOn?: GetRecommendedListingsBasedOn;
+/**
+ * @minimum 0
+ * @maximum 100000000
+ */
+budgetMin?: CriteriaBudgetMinParameter;
+/**
+ * @minimum 0
+ * @maximum 100000000
+ */
+budgetMax?: CriteriaBudgetMaxParameter;
+/**
+ * Neighborhoods I'd like to live in for this search
+ * @maxItems 10
+ * @items.minimum 1
+ */
+areaIds?: AreaIdsParameter;
+/**
+ * Measure distances from this university
+ * @minimum 1
+ */
+universityId?: number;
+/**
+ * People who will live together
+ * @minimum 1
+ * @maximum 10
+ */
+groupSize?: number;
+type?: ListingType;
+/**
+ * @minimum 1
+ * @maximum 30
+ */
+limit?: number;
+};
+
+export type GetRecommendedListingsBasedOn = typeof GetRecommendedListingsBasedOn[keyof typeof GetRecommendedListingsBasedOn];
+
+
+export const GetRecommendedListingsBasedOn = {
+  profile: 'profile',
+  answers: 'answers',
+} as const;
+
 export type UploadPhotoBody = {
   file: Blob | File;
 };

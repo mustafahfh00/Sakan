@@ -9,6 +9,7 @@ Main functions:
 """
 
 import datetime as dt
+from dataclasses import dataclass, field
 import uuid
 from typing import Any
 
@@ -387,16 +388,35 @@ async def listing_refs(session: AsyncSession, ids: set[uuid.UUID]) -> dict[uuid.
     }
 
 
+# What a recommendation is based on: either the student's roommate profile, or the answers they just
+# gave in the "Homes picked for you" questions (never saved). None = no preference.
+@dataclass
+class Preferences:
+    budget_min: int | None = None  # per person, IQD
+    budget_max: int | None = None
+    area_ids: list[int] = field(default_factory=list)
+    group_size: int = 1  # people who will live together (incl. the student)
+
+    @classmethod
+    def from_profile(cls, profile: RoommateProfile) -> "Preferences":
+        return cls(profile.budget_min, profile.budget_max, list(profile.preferred_neighborhood_ids or []), profile.roommates_wanted + 1)
+
+
 # "RECOMMENDED FOR YOU" (Home screen). Gives each listing points:
-#   fits the budget (from the roommate profile) +40 · in a preferred area +25
+#   fits the budget +40 · in a preferred area +25
 #   within 2 km of the university +20 (within 5 km +10) · confirmed in the last 14 days +10
 #   big enough for the group +5
-# Then returns the top 10, with the reasons shown as tags in the app.
-async def recommended(session: AsyncSession, viewer, profile: RoommateProfile | None, gender: str) -> list[RecommendedListing]:  # type: ignore[no-untyped-def]
+# Then returns the best ones, with the reasons shown as tags in the app.
+# `university_id` = where distances are measured from (None = distance doesn't matter);
+# `listing_type` = only this kind of place.
+async def recommended(  # type: ignore[no-untyped-def]
+    session: AsyncSession, viewer, prefs: Preferences | None, gender: str,
+    university_id: int | None, listing_type: str | None = None, limit: int = 10,
+) -> list[RecommendedListing]:
     """Rank active listings for a student: budget, preferred areas, distance to their university, freshness."""
     distance = None
-    if viewer.university_id is not None:
-        distance = distance_km(*await university_coordinates(session, viewer.university_id))
+    if university_id is not None:
+        distance = distance_km(*await university_coordinates(session, university_id))
 
     query = (
         _summary_query(distance)
@@ -409,23 +429,28 @@ async def recommended(session: AsyncSession, viewer, profile: RoommateProfile | 
         .order_by(distance.asc() if distance is not None else Listing.created_at.desc())
         .limit(300)
     )
+    if listing_type:
+        query = query.where(Listing.type == listing_type)
     rows = (await session.execute(query)).all()
 
-    group_size = (profile.roommates_wanted + 1) if profile else 1
+    group_size = prefs.group_size if prefs else 1
+    has_budget = prefs is not None and (prefs.budget_min is not None or prefs.budget_max is not None)
     scored: list[tuple[int, float, RecommendedListing]] = []
     for row in rows:
         listing: Listing = row.Listing
         score, reasons = 0, []
-        if profile is not None and listing.currency == "IQD":
+        if has_budget and listing.currency == "IQD":
+            assert prefs is not None
             # For a whole apartment the rent is split between the people sharing it.
             sharers = max(1, min(listing.max_occupants, group_size)) if listing.type == "apartment" else 1
             per_person = listing.rent_amount / sharers
-            if profile.budget_min * 0.6 <= per_person <= profile.budget_max:
+            low = (prefs.budget_min or 0) * 0.6
+            if low <= per_person <= (prefs.budget_max if prefs.budget_max is not None else float("inf")):
                 score += 40
                 reasons.append("budget")
-            elif per_person <= profile.budget_max * 1.15:
+            elif prefs.budget_max is not None and per_person <= prefs.budget_max * 1.15:
                 score += 15
-        if profile is not None and listing.neighborhood_id in (profile.preferred_neighborhood_ids or []):
+        if prefs is not None and listing.neighborhood_id in prefs.area_ids:
             score += 25
             reasons.append("area")
         if row.distance is not None:
@@ -437,16 +462,16 @@ async def recommended(session: AsyncSession, viewer, profile: RoommateProfile | 
         if _days_since(listing.last_confirmed_at) <= 14:
             score += 10
             reasons.append("fresh")
-        if profile is not None and listing.max_occupants >= group_size > 1:
+        if prefs is not None and listing.max_occupants >= group_size > 1:
             score += 5
             reasons.append("fits_group")
         if score > 0:
             summary = ListingSummary.model_validate(_summary_fields(row))
             scored.append((score, row.distance if row.distance is not None else 0.0, RecommendedListing(listing=summary, reasons=reasons)))
 
-    # Highest score first; if equal, nearest first. Keep the top 10.
+    # Highest score first; if equal, nearest first. Keep the best `limit`.
     scored.sort(key=lambda item: (-item[0], item[1]))
-    return [item[2] for item in scored[:10]]
+    return [item[2] for item in scored[:limit]]
 
 
 # How many days ago a date was.
