@@ -18,8 +18,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   getGetListingQueryKey,
+  getGetListingReviewsQueryKey,
   getGetUniversitiesQueryKey,
   resolveApiUrl,
+  useGetListingReviews,
+  useGetUserTrust,
+  getGetUserTrustQueryKey,
   useGetUniversities,
   useConfirmListing,
   useDeleteListing,
@@ -31,6 +35,7 @@ import {
 import { useAuthPrompt } from '@/components/AuthGate';
 import { LeafletMap, type MapMarker } from '@/components/LeafletMap';
 import { PrimaryButton } from '@/components/PrimaryButton';
+import { ApplySheet, ViewingSheet } from '@/components/RentalSheets';
 import { ReportSheet } from '@/components/ReportSheet';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
@@ -84,6 +89,9 @@ function ListingView({ listing }: { listing: ListingDetail }) {
   const { width } = useWindowDimensions();
   const [photoIndex, setPhotoIndex] = useState(0);
   const [reporting, setReporting] = useState(false);
+  const [sheet, setSheet] = useState<'viewing' | 'apply' | null>(null);
+  const trust = useGetUserTrust(listing.owner.id, { query: { queryKey: getGetUserTrustQueryKey(listing.owner.id) } });
+  const reviews = useGetListingReviews(listing.id, { query: { queryKey: getGetListingReviewsQueryKey(listing.id) } });
   const confirmedDays = daysSince(listing.lastConfirmedAt);
   const chat = useOpenChat();
   const { user } = useAuth();
@@ -198,6 +206,24 @@ function ListingView({ listing }: { listing: ListingDetail }) {
           </Section>
         ) : null}
 
+        <Section title={t('rental.contract.reviews')}>
+          {reviews.data?.count ? (
+            <>
+              <Text testID="listing-rating" style={[styles.cardTitle, { color: colors.foreground }]}>
+                {t('rental.contract.average', { avg: reviews.data.average, count: reviews.data.count })}
+              </Text>
+              {reviews.data.items.map((review) => (
+                <View key={review.id} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                  <Text style={[styles.cardTitle, { color: colors.cardForeground }]}>{'★'.repeat(review.rating)} · {review.author.fullName}</Text>
+                  {review.comment ? <Text style={[styles.cardText, { color: colors.cardForeground }]}>{review.comment}</Text> : null}
+                </View>
+              ))}
+            </>
+          ) : (
+            <Text style={[styles.muted, { color: colors.mutedForeground }]}>{t('rental.contract.noReviews')}</Text>
+          )}
+        </Section>
+
         <Section title={t('listings.detail.location')}>
           <LeafletMap markers={markers} height={220} />
           <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -235,6 +261,13 @@ function ListingView({ listing }: { listing: ListingDetail }) {
               </View>
               <View style={{ flex: 1, gap: 3 }}>
                 <Text style={[styles.cardTitle, { color: colors.cardForeground }]}>{listing.owner.fullName}</Text>
+                {trust.data ? (
+                  <Text testID="owner-trust" style={[styles.muted, { color: trust.data.verified ? '#2F7D5B' : colors.mutedForeground }]}>
+                    {trust.data.verified ? `✔ ${t('verify.badge')}` : t('verify.notVerified')}
+                    {trust.data.reviewAverage ? ` · ${trust.data.reviewAverage} ★ (${trust.data.reviewCount})` : ''}
+                    {` · ${t('verify.trust', { rentals: trust.data.rentalsCompleted, date: new Date(trust.data.memberSince).getFullYear() })}`}
+                  </Text>
+                ) : null}
                 <Text style={[styles.muted, { color: colors.mutedForeground }]}>
                   {listing.owner.phone ?? (auth.isGuest ? t('listings.detail.guestContact') : t('listings.detail.noPhone'))}
                 </Text>
@@ -258,6 +291,12 @@ function ListingView({ listing }: { listing: ListingDetail }) {
               loading={chat.isOpening}
               onPress={() => auth.require(t('gate.reason.contactOwner'), () => void chat.open(listing.owner.id, listing.id))}
             />
+            {listing.status === 'active' && user?.role !== 'owner' && user?.role !== 'admin' ? (
+              <>
+                <PrimaryButton testID="request-viewing" title={t('rental.viewing.button')} icon="calendar" onPress={() => auth.require(t('gate.reason.contactOwner'), () => setSheet('viewing'))} />
+                <PrimaryButton testID="apply-to-rent" title={t('rental.apply.button')} icon="key" onPress={() => auth.require(t('gate.reason.contactOwner'), () => setSheet('apply'))} />
+              </>
+            ) : null}
             {chat.error ? <Text style={[styles.muted, { color: colors.destructive }]}>{getErrorMessage(chat.error, '')}</Text> : null}
             <Pressable testID="report-listing" accessibilityRole="button" onPress={() => auth.require(t('gate.reason.report'), () => setReporting(true))} style={styles.reportLink}>
               <Feather name="flag" size={13} color={colors.mutedForeground} />
@@ -266,6 +305,8 @@ function ListingView({ listing }: { listing: ListingDetail }) {
           </Section>
         )}
       </View>
+      <ViewingSheet listing={listing} visible={sheet === 'viewing'} onClose={() => setSheet(null)} />
+      <ApplySheet listing={listing} visible={sheet === 'apply'} onClose={() => setSheet(null)} />
       <ReportSheet target={reporting ? { type: 'listing', id: listing.id } : null} onClose={() => setReporting(false)} />
       {auth.sheet}
     </ScrollView>

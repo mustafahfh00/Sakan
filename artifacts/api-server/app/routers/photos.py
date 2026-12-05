@@ -7,6 +7,7 @@ The app uploads each photo first, gets back "/api/photos/<id>", and then sends t
 addresses when it creates or edits a listing. The image bytes are stored in PostgreSQL.
 """
 
+import hashlib
 import uuid
 from typing import Annotated
 
@@ -63,7 +64,8 @@ async def upload_photo(
     photo_id = uuid.uuid4()
     await session.execute(
         insert(UploadedPhoto).values(
-            id=photo_id, owner_id=viewer.id, content_type=content_type, size_bytes=len(data), data=data
+            id=photo_id, owner_id=viewer.id, content_type=content_type, size_bytes=len(data), data=data,
+            content_hash=hashlib.sha256(data).hexdigest(),
         )
     )
     await session.commit()

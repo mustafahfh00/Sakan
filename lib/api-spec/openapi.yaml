@@ -28,6 +28,12 @@ tags:
     description: Reports, admin moderation and feedback
   - name: assistant
     description: AI housing assistant
+  - name: trust
+    description: Verification badges and trust profiles
+  - name: maintenance
+    description: Maintenance requests for rented homes
+  - name: rental
+    description: Viewings, applications, contracts, payments and reviews
 paths:
   /healthz:
     get:
@@ -907,6 +913,1173 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/AssistantReply" }
+  /viewings:
+    get:
+      operationId: getViewings
+      tags:
+      - rental
+      summary: Viewings you requested or received, newest first
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/Viewing'
+                type: array
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    post:
+      operationId: requestViewing
+      tags:
+      - rental
+      summary: Ask to see a home at a given time
+      security:
+      - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ViewingCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Viewing'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /viewings/{viewingId}/respond:
+    post:
+      operationId: respondToViewing
+      tags:
+      - rental
+      summary: 'Owner: confirm, decline or reschedule a viewing'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: viewingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ViewingRespond'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Viewing'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /viewings/{viewingId}/cancel:
+    post:
+      operationId: cancelViewing
+      tags:
+      - rental
+      summary: Cancel a viewing
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: viewingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Viewing'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /viewings/{viewingId}/complete:
+    post:
+      operationId: completeViewing
+      tags:
+      - rental
+      summary: 'Owner: mark a viewing as done'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: viewingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Viewing'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /applications:
+    get:
+      operationId: getApplications
+      tags:
+      - rental
+      summary: Applications you sent or received, newest first
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/Application'
+                type: array
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    post:
+      operationId: applyToListing
+      tags:
+      - rental
+      summary: Apply to rent a home
+      security:
+      - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /applications/{applicationId}/decision:
+    post:
+      operationId: decideApplication
+      tags:
+      - rental
+      summary: 'Owner: accept or reject an application'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ApplicationDecision'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /applications/{applicationId}/withdraw:
+    post:
+      operationId: withdrawApplication
+      tags:
+      - rental
+      summary: 'Student: withdraw an application'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Application'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /contracts:
+    get:
+      operationId: getContracts
+      tags:
+      - rental
+      summary: Your contracts, newest first
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/Contract'
+                type: array
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    post:
+      operationId: createContract
+      tags:
+      - rental
+      summary: 'Owner: draft a rental contract from an accepted application'
+      security:
+      - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /contracts/{contractId}:
+    get:
+      operationId: getContract
+      tags:
+      - rental
+      summary: One contract
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /contracts/{contractId}/sign:
+    post:
+      operationId: signContract
+      tags:
+      - rental
+      summary: Sign a contract with your name
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SignContract'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /contracts/{contractId}/cancel:
+    post:
+      operationId: cancelContract
+      tags:
+      - rental
+      summary: Cancel a contract that nobody has fully signed yet
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /contracts/{contractId}/end:
+    post:
+      operationId: endContract
+      tags:
+      - rental
+      summary: 'Owner: end an active lease (the tenant moves out)'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contract'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /contracts/{contractId}/payments:
+    get:
+      operationId: getContractPayments
+      tags:
+      - rental
+      summary: The deposit and monthly rent schedule of a contract
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: contractId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Payment'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /payments/{paymentId}/report:
+    post:
+      operationId: reportPayment
+      tags:
+      - rental
+      summary: 'Tenant: say you paid (the owner then confirms)'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentReport'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /payments/{paymentId}/confirm:
+    post:
+      operationId: confirmPayment
+      tags:
+      - rental
+      summary: 'Owner: confirm you received a payment (issues a receipt number)'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Payment'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /reviews:
+    post:
+      operationId: createReview
+      tags:
+      - rental
+      summary: Review the other person after a rental
+      security:
+      - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReviewCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Review'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /listings/{listingId}/reviews:
+    get:
+      operationId: getListingReviews
+      tags:
+      - rental
+      summary: What past tenants say about a home (public)
+      parameters:
+      - name: listingId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSummary'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /users/{userId}/reviews:
+    get:
+      operationId: getUserReviews
+      tags:
+      - rental
+      summary: Reviews other people wrote about a person (public)
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewSummary'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /me/rental-counts:
+    get:
+      operationId: getRentalCounts
+      tags:
+      - rental
+      summary: How many rental steps are waiting for you
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RentalCounts'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /verifications:
+    post:
+      operationId: requestVerification
+      tags:
+      - trust
+      summary: Ask to be verified (send a document photo)
+      security:
+      - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationInput'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Verification'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '409':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /me/verification:
+    get:
+      operationId: getMyVerification
+      tags:
+      - trust
+      summary: Your verification status
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MyVerification'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /admin/verifications:
+    get:
+      operationId: getAdminVerifications
+      tags:
+      - trust
+      summary: Verification requests to review (admins)
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+          pattern: ^(pending|approved|rejected)$
+          default: pending
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Verification'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /admin/verifications/{verificationId}/decide:
+    post:
+      operationId: decideVerification
+      tags:
+      - trust
+      summary: Approve or reject a verification request (admins)
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: verificationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationDecision'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Verification'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /users/{userId}/trust:
+    get:
+      operationId: getUserTrust
+      tags:
+      - trust
+      summary: 'Public trust profile: verified badge, rentals, rating'
+      parameters:
+      - name: userId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TrustProfile'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /maintenance:
+    get:
+      operationId: getMaintenanceRequests
+      tags:
+      - maintenance
+      summary: Maintenance requests you sent or received
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                items:
+                  $ref: '#/components/schemas/MaintenanceRequest'
+                type: array
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+    post:
+      operationId: createMaintenanceRequest
+      tags:
+      - maintenance
+      summary: Report a problem in your rented home
+      security:
+      - bearerAuth: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceCreate'
+        required: true
+      responses:
+        '201':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRequest'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+  /maintenance/{requestId}/status:
+    post:
+      operationId: updateMaintenanceStatus
+      tags:
+      - maintenance
+      summary: 'Owner: mark a request seen, in progress or fixed'
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: requestId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MaintenanceUpdate'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MaintenanceRequest'
+        '400':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '401':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '403':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
+        '404':
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorEnvelope'
 components:
   securitySchemes:
     bearerAuth:
@@ -1593,3 +2766,731 @@ components:
               type: string
           required: [code, message]
       required: [error]
+    Review:
+      properties:
+        id:
+          type: string
+          format: uuid
+        contractId:
+          type: string
+          format: uuid
+        listingId:
+          type: string
+          format: uuid
+        author:
+          $ref: '#/components/schemas/UserRef'
+        targetId:
+          type: string
+          format: uuid
+        rating:
+          type: integer
+        comment:
+          anyOf:
+          - type: string
+          - type: 'null'
+        createdAt:
+          type: string
+      type: object
+      required:
+      - id
+      - contractId
+      - listingId
+      - author
+      - targetId
+      - rating
+      - comment
+      - createdAt
+    Payment:
+      properties:
+        id:
+          type: string
+          format: uuid
+        contractId:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - deposit
+          - rent
+        label:
+          type: string
+        amount:
+          type: integer
+        currency:
+          type: string
+          enum:
+          - IQD
+          - USD
+        dueDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - due
+          - reported
+          - paid
+        overdue:
+          type: boolean
+        method:
+          anyOf:
+          - type: string
+            enum:
+            - cash
+            - bank_transfer
+            - mobile_wallet
+            - other
+          - type: 'null'
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+        reportedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+        paidAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+        receiptNo:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - id
+      - contractId
+      - kind
+      - label
+      - amount
+      - currency
+      - dueDate
+      - status
+      - overdue
+      - method
+      - note
+      - reportedAt
+      - paidAt
+      - receiptNo
+    Viewing:
+      properties:
+        id:
+          type: string
+          format: uuid
+        listing:
+          $ref: '#/components/schemas/ListingRef'
+        student:
+          $ref: '#/components/schemas/UserRef'
+        owner:
+          $ref: '#/components/schemas/UserRef'
+        scheduledAt:
+          type: string
+        mode:
+          type: string
+          enum:
+          - in_person
+          - video
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+        ownerNote:
+          anyOf:
+          - type: string
+          - type: 'null'
+        status:
+          type: string
+          enum:
+          - pending
+          - confirmed
+          - declined
+          - cancelled
+          - completed
+        createdAt:
+          type: string
+      type: object
+      required:
+      - id
+      - listing
+      - student
+      - owner
+      - scheduledAt
+      - mode
+      - note
+      - ownerNote
+      - status
+      - createdAt
+    ViewingCreate:
+      properties:
+        listingId:
+          type: string
+          format: uuid
+        scheduledAt:
+          type: string
+          format: date-time
+        mode:
+          type: string
+          enum:
+          - in_person
+          - video
+          default: in_person
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      required:
+      - listingId
+      - scheduledAt
+    ReviewSummary:
+      properties:
+        average:
+          anyOf:
+          - type: number
+          - type: 'null'
+        count:
+          type: integer
+        items:
+          items:
+            $ref: '#/components/schemas/Review'
+          type: array
+      type: object
+      required:
+      - average
+      - count
+      - items
+    ApplicationCreate:
+      properties:
+        listingId:
+          type: string
+          format: uuid
+        moveInDate:
+          type: string
+          format: date
+        leaseMonths:
+          type: integer
+          maximum: 36.0
+          minimum: 1.0
+        occupants:
+          type: integer
+          maximum: 10.0
+          minimum: 1.0
+          default: 1
+        message:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      required:
+      - listingId
+      - moveInDate
+      - leaseMonths
+    Contract:
+      properties:
+        id:
+          type: string
+          format: uuid
+        applicationId:
+          type: string
+          format: uuid
+        listing:
+          $ref: '#/components/schemas/ListingRef'
+        owner:
+          $ref: '#/components/schemas/UserRef'
+        student:
+          $ref: '#/components/schemas/UserRef'
+        rentAmount:
+          type: integer
+        currency:
+          type: string
+          enum:
+          - IQD
+          - USD
+        depositAmount:
+          type: integer
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        leaseMonths:
+          type: integer
+        rentDueDay:
+          type: integer
+        terms:
+          type: string
+        status:
+          type: string
+          enum:
+          - pending_signature
+          - active
+          - cancelled
+          - ended
+        ownerSignature:
+          anyOf:
+          - type: string
+          - type: 'null'
+        ownerSignedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+        studentSignature:
+          anyOf:
+          - type: string
+          - type: 'null'
+        studentSignedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+        createdAt:
+          type: string
+      type: object
+      required:
+      - id
+      - applicationId
+      - listing
+      - owner
+      - student
+      - rentAmount
+      - currency
+      - depositAmount
+      - startDate
+      - endDate
+      - leaseMonths
+      - rentDueDay
+      - terms
+      - status
+      - ownerSignature
+      - ownerSignedAt
+      - studentSignature
+      - studentSignedAt
+      - createdAt
+    Application:
+      properties:
+        id:
+          type: string
+          format: uuid
+        listing:
+          $ref: '#/components/schemas/ListingRef'
+        student:
+          $ref: '#/components/schemas/UserRef'
+        owner:
+          $ref: '#/components/schemas/UserRef'
+        moveInDate:
+          type: string
+          format: date
+        leaseMonths:
+          type: integer
+        occupants:
+          type: integer
+        message:
+          anyOf:
+          - type: string
+          - type: 'null'
+        status:
+          type: string
+          enum:
+          - pending
+          - accepted
+          - rejected
+          - withdrawn
+          - contracted
+        contractId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        createdAt:
+          type: string
+      type: object
+      required:
+      - id
+      - listing
+      - student
+      - owner
+      - moveInDate
+      - leaseMonths
+      - occupants
+      - message
+      - status
+      - contractId
+      - createdAt
+    RentalCounts:
+      properties:
+        viewings:
+          type: integer
+        applications:
+          type: integer
+        contracts:
+          type: integer
+        payments:
+          type: integer
+        maintenance:
+          type: integer
+        total:
+          type: integer
+      type: object
+      required:
+      - viewings
+      - applications
+      - contracts
+      - payments
+      - maintenance
+      - total
+    PaymentReport:
+      properties:
+        method:
+          type: string
+          enum:
+          - cash
+          - bank_transfer
+          - mobile_wallet
+          - other
+        note:
+          anyOf:
+          - type: string
+            maxLength: 300
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      required:
+      - method
+    ReviewCreate:
+      properties:
+        contractId:
+          type: string
+          format: uuid
+        rating:
+          type: integer
+          maximum: 5.0
+          minimum: 1.0
+        comment:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      required:
+      - contractId
+      - rating
+    ViewingRespond:
+      properties:
+        action:
+          type: string
+          enum:
+          - confirm
+          - decline
+          - reschedule
+        scheduledAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      required:
+      - action
+    SignContract:
+      properties:
+        signatureName:
+          type: string
+          maxLength: 120
+          minLength: 2
+      additionalProperties: false
+      type: object
+      required:
+      - signatureName
+    ApplicationDecision:
+      properties:
+        action:
+          type: string
+          enum:
+          - accept
+          - reject
+      additionalProperties: false
+      type: object
+      required:
+      - action
+    ContractCreate:
+      properties:
+        applicationId:
+          type: string
+          format: uuid
+        startDate:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+        leaseMonths:
+          anyOf:
+          - type: integer
+            maximum: 36.0
+            minimum: 1.0
+          - type: 'null'
+        depositAmount:
+          anyOf:
+          - type: integer
+            maximum: 1000000000.0
+            minimum: 0.0
+          - type: 'null'
+        rentDueDay:
+          type: integer
+          maximum: 28.0
+          minimum: 1.0
+          default: 1
+        extraTerms:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      required:
+      - applicationId
+    MaintenanceUpdate:
+      properties:
+        status:
+          type: string
+          enum:
+          - seen
+          - in_progress
+          - fixed
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      required:
+      - status
+    MaintenanceCreate:
+      properties:
+        contractId:
+          type: string
+          format: uuid
+        category:
+          type: string
+          enum:
+          - plumbing
+          - electric
+          - appliance
+          - internet
+          - other
+          default: other
+        title:
+          type: string
+          minLength: 3
+          maxLength: 120
+        description:
+          anyOf:
+          - type: string
+            maxLength: 1000
+          - type: 'null'
+        photoUrl:
+          anyOf:
+          - type: string
+            pattern: ^/api/photos/[0-9a-f-]{36}$
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      required:
+      - contractId
+      - title
+    TrustProfile:
+      properties:
+        userId:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        role:
+          type: string
+          enum:
+          - student
+          - owner
+          - admin
+        verified:
+          type: boolean
+        memberSince:
+          type: string
+        rentalsCompleted:
+          type: integer
+        reviewAverage:
+          anyOf:
+          - type: number
+          - type: 'null'
+        reviewCount:
+          type: integer
+      type: object
+      required:
+      - userId
+      - fullName
+      - role
+      - verified
+      - memberSince
+      - rentalsCompleted
+      - reviewAverage
+      - reviewCount
+    VerificationInput:
+      properties:
+        documentUrl:
+          type: string
+          pattern: ^/api/photos/[0-9a-f-]{36}$
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      required:
+      - documentUrl
+    VerificationDecision:
+      properties:
+        action:
+          type: string
+          enum:
+          - approve
+          - reject
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      required:
+      - action
+    Verification:
+      properties:
+        id:
+          type: string
+          format: uuid
+        user:
+          $ref: '#/components/schemas/UserRef'
+        kind:
+          type: string
+          enum:
+          - owner
+          - student
+        documentUrl:
+          type: string
+        note:
+          anyOf:
+          - type: string
+          - type: 'null'
+        status:
+          type: string
+          enum:
+          - pending
+          - approved
+          - rejected
+        adminNote:
+          anyOf:
+          - type: string
+          - type: 'null'
+        createdAt:
+          type: string
+        reviewedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+      type: object
+      required:
+      - id
+      - user
+      - kind
+      - documentUrl
+      - note
+      - status
+      - adminNote
+      - createdAt
+      - reviewedAt
+    MaintenanceRequest:
+      properties:
+        id:
+          type: string
+          format: uuid
+        contractId:
+          type: string
+          format: uuid
+        listing:
+          $ref: '#/components/schemas/ListingRef'
+        author:
+          $ref: '#/components/schemas/UserRef'
+        owner:
+          $ref: '#/components/schemas/UserRef'
+        category:
+          type: string
+          enum:
+          - plumbing
+          - electric
+          - appliance
+          - internet
+          - other
+        title:
+          type: string
+        description:
+          anyOf:
+          - type: string
+          - type: 'null'
+        photoUrl:
+          anyOf:
+          - type: string
+          - type: 'null'
+        status:
+          type: string
+          enum:
+          - open
+          - seen
+          - in_progress
+          - fixed
+        ownerNote:
+          anyOf:
+          - type: string
+          - type: 'null'
+        createdAt:
+          type: string
+        updatedAt:
+          type: string
+      type: object
+      required:
+      - id
+      - contractId
+      - listing
+      - author
+      - owner
+      - category
+      - title
+      - description
+      - photoUrl
+      - status
+      - ownerNote
+      - createdAt
+      - updatedAt
+    MyVerification:
+      properties:
+        verified:
+          type: boolean
+        request:
+          anyOf:
+          - $ref: '#/components/schemas/Verification'
+          - type: 'null'
+      type: object
+      required:
+      - verified
+      - request

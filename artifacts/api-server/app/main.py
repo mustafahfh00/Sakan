@@ -20,7 +20,7 @@ from .config import get_settings
 from .database import create_engine, create_session_factory
 from .errors import register_error_handlers
 from .rate_limit import FixedWindowRateLimiter
-from .routers import assistant, auth, health, listings, messaging, moderation, photos, places, profile, roommates
+from .routers import assistant, auth, health, listings, messaging, moderation, maintenance, photos, places, profile, rental, roommates, trust
 
 # Two loggers: "sakan" for general messages, "sakan.http" for one line per request.
 logger = logging.getLogger("sakan")
@@ -98,7 +98,7 @@ def create_app() -> FastAPI:
     # Make every error come back as {"error": {"code", "message"}} (see errors.py).
     register_error_handlers(app)
     # Plug in every group of endpoints. All of them start with /api, e.g. /api/listings.
-    for module in (health, auth, profile, places, listings, photos, roommates, messaging, moderation, assistant):
+    for module in (health, auth, profile, places, listings, photos, roommates, messaging, moderation, assistant, rental, trust, maintenance):
         app.include_router(module.router, prefix="/api")
     return app
 

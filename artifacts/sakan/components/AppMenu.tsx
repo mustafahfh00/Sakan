@@ -22,6 +22,7 @@ import { openAuth } from '@/components/AuthGate';
 import { initials } from '@/components/RoommateCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
+import { useRentalCounts } from '@/hooks/useRentalCounts';
 import { useUnreadCount } from '@/hooks/useUnreadCount';
 import { confirmAction } from '@/utils/dialogs';
 
@@ -34,6 +35,7 @@ export function AppMenu({ visible, onClose }: { visible: boolean; onClose: () =>
   const insets = useSafeAreaInsets();
   const { token, user, signOut } = useAuth();
   const unread = useUnreadCount();
+  const rentalCount = useRentalCounts();
   const pathname = usePathname();
   // When an item opens another screen, close at once so the menu doesn't fade over it.
   const [instant, setInstant] = useState(false);
@@ -81,6 +83,8 @@ export function AppMenu({ visible, onClose }: { visible: boolean; onClose: () =>
           title: t('menu.services'),
           items: [
             { key: 'messages', icon: 'message-circle', label: t('menu.messages'), onPress: go('/messages'), badge: unread },
+            { key: 'verification', icon: 'shield', label: t('menu.verification'), onPress: go('/verification') },
+            { key: 'rentals', icon: 'key', label: t('menu.rentals'), onPress: go('/rentals'), badge: rentalCount },
             { key: 'recommend', icon: 'star', label: t('menu.recommend'), onPress: go('/recommend') },
             { key: 'assistant', icon: 'zap', label: t('menu.assistant'), onPress: go('/assistant') },
           ],

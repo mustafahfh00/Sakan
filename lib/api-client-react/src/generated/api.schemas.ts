@@ -991,6 +991,432 @@ export interface ErrorEnvelope {
   error: ErrorEnvelopeError;
 }
 
+export interface Review {
+  id: string;
+  contractId: string;
+  listingId: string;
+  author: UserRef;
+  targetId: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+}
+
+export type PaymentKind = typeof PaymentKind[keyof typeof PaymentKind];
+
+
+export const PaymentKind = {
+  deposit: 'deposit',
+  rent: 'rent',
+} as const;
+
+export type PaymentCurrency = typeof PaymentCurrency[keyof typeof PaymentCurrency];
+
+
+export const PaymentCurrency = {
+  IQD: 'IQD',
+  USD: 'USD',
+} as const;
+
+export type PaymentStatus = typeof PaymentStatus[keyof typeof PaymentStatus];
+
+
+export const PaymentStatus = {
+  due: 'due',
+  reported: 'reported',
+  paid: 'paid',
+} as const;
+
+export type PaymentMethod = typeof PaymentMethod[keyof typeof PaymentMethod] | null;
+
+
+export const PaymentMethod = {
+  cash: 'cash',
+  bank_transfer: 'bank_transfer',
+  mobile_wallet: 'mobile_wallet',
+  other: 'other',
+} as const;
+
+export interface Payment {
+  id: string;
+  contractId: string;
+  kind: PaymentKind;
+  label: string;
+  amount: number;
+  currency: PaymentCurrency;
+  dueDate: string;
+  status: PaymentStatus;
+  overdue: boolean;
+  method: PaymentMethod;
+  note: string | null;
+  reportedAt: string | null;
+  paidAt: string | null;
+  receiptNo: string | null;
+}
+
+export type ViewingMode = typeof ViewingMode[keyof typeof ViewingMode];
+
+
+export const ViewingMode = {
+  in_person: 'in_person',
+  video: 'video',
+} as const;
+
+export type ViewingStatus = typeof ViewingStatus[keyof typeof ViewingStatus];
+
+
+export const ViewingStatus = {
+  pending: 'pending',
+  confirmed: 'confirmed',
+  declined: 'declined',
+  cancelled: 'cancelled',
+  completed: 'completed',
+} as const;
+
+export interface Viewing {
+  id: string;
+  listing: ListingRef;
+  student: UserRef;
+  owner: UserRef;
+  scheduledAt: string;
+  mode: ViewingMode;
+  note: string | null;
+  ownerNote: string | null;
+  status: ViewingStatus;
+  createdAt: string;
+}
+
+export type ViewingCreateMode = typeof ViewingCreateMode[keyof typeof ViewingCreateMode];
+
+
+export const ViewingCreateMode = {
+  in_person: 'in_person',
+  video: 'video',
+} as const;
+
+export interface ViewingCreate {
+  listingId: string;
+  scheduledAt: string;
+  mode?: ViewingCreateMode;
+  note?: string | null;
+}
+
+export interface ReviewSummary {
+  average: number | null;
+  count: number;
+  items: Review[];
+}
+
+export interface ApplicationCreate {
+  listingId: string;
+  moveInDate: string;
+  /**
+     * @minimum 1
+     * @maximum 36
+     */
+  leaseMonths: number;
+  /**
+     * @minimum 1
+     * @maximum 10
+     */
+  occupants?: number;
+  message?: string | null;
+}
+
+export type ContractCurrency = typeof ContractCurrency[keyof typeof ContractCurrency];
+
+
+export const ContractCurrency = {
+  IQD: 'IQD',
+  USD: 'USD',
+} as const;
+
+export type ContractStatus = typeof ContractStatus[keyof typeof ContractStatus];
+
+
+export const ContractStatus = {
+  pending_signature: 'pending_signature',
+  active: 'active',
+  cancelled: 'cancelled',
+  ended: 'ended',
+} as const;
+
+export interface Contract {
+  id: string;
+  applicationId: string;
+  listing: ListingRef;
+  owner: UserRef;
+  student: UserRef;
+  rentAmount: number;
+  currency: ContractCurrency;
+  depositAmount: number;
+  startDate: string;
+  endDate: string;
+  leaseMonths: number;
+  rentDueDay: number;
+  terms: string;
+  status: ContractStatus;
+  ownerSignature: string | null;
+  ownerSignedAt: string | null;
+  studentSignature: string | null;
+  studentSignedAt: string | null;
+  createdAt: string;
+}
+
+export type ApplicationStatus = typeof ApplicationStatus[keyof typeof ApplicationStatus];
+
+
+export const ApplicationStatus = {
+  pending: 'pending',
+  accepted: 'accepted',
+  rejected: 'rejected',
+  withdrawn: 'withdrawn',
+  contracted: 'contracted',
+} as const;
+
+export interface Application {
+  id: string;
+  listing: ListingRef;
+  student: UserRef;
+  owner: UserRef;
+  moveInDate: string;
+  leaseMonths: number;
+  occupants: number;
+  message: string | null;
+  status: ApplicationStatus;
+  contractId: string | null;
+  createdAt: string;
+}
+
+export interface RentalCounts {
+  viewings: number;
+  applications: number;
+  contracts: number;
+  payments: number;
+  maintenance: number;
+  total: number;
+}
+
+export type PaymentReportMethod = typeof PaymentReportMethod[keyof typeof PaymentReportMethod];
+
+
+export const PaymentReportMethod = {
+  cash: 'cash',
+  bank_transfer: 'bank_transfer',
+  mobile_wallet: 'mobile_wallet',
+  other: 'other',
+} as const;
+
+export interface PaymentReport {
+  method: PaymentReportMethod;
+  note?: string | null;
+}
+
+export interface ReviewCreate {
+  contractId: string;
+  /**
+     * @minimum 1
+     * @maximum 5
+     */
+  rating: number;
+  comment?: string | null;
+}
+
+export type ViewingRespondAction = typeof ViewingRespondAction[keyof typeof ViewingRespondAction];
+
+
+export const ViewingRespondAction = {
+  confirm: 'confirm',
+  decline: 'decline',
+  reschedule: 'reschedule',
+} as const;
+
+export interface ViewingRespond {
+  action: ViewingRespondAction;
+  scheduledAt?: string | null;
+  note?: string | null;
+}
+
+export interface SignContract {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  signatureName: string;
+}
+
+export type ApplicationDecisionAction = typeof ApplicationDecisionAction[keyof typeof ApplicationDecisionAction];
+
+
+export const ApplicationDecisionAction = {
+  accept: 'accept',
+  reject: 'reject',
+} as const;
+
+export interface ApplicationDecision {
+  action: ApplicationDecisionAction;
+}
+
+export interface ContractCreate {
+  applicationId: string;
+  startDate?: string | null;
+  leaseMonths?: number | null;
+  depositAmount?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 28
+     */
+  rentDueDay?: number;
+  extraTerms?: string | null;
+}
+
+export type MaintenanceUpdateStatus = typeof MaintenanceUpdateStatus[keyof typeof MaintenanceUpdateStatus];
+
+
+export const MaintenanceUpdateStatus = {
+  seen: 'seen',
+  in_progress: 'in_progress',
+  fixed: 'fixed',
+} as const;
+
+export interface MaintenanceUpdate {
+  status: MaintenanceUpdateStatus;
+  note?: string | null;
+}
+
+export type MaintenanceCreateCategory = typeof MaintenanceCreateCategory[keyof typeof MaintenanceCreateCategory];
+
+
+export const MaintenanceCreateCategory = {
+  plumbing: 'plumbing',
+  electric: 'electric',
+  appliance: 'appliance',
+  internet: 'internet',
+  other: 'other',
+} as const;
+
+export interface MaintenanceCreate {
+  contractId: string;
+  category?: MaintenanceCreateCategory;
+  /**
+     * @minLength 3
+     * @maxLength 120
+     */
+  title: string;
+  description?: string | null;
+  photoUrl?: string | null;
+}
+
+export type TrustProfileRole = typeof TrustProfileRole[keyof typeof TrustProfileRole];
+
+
+export const TrustProfileRole = {
+  student: 'student',
+  owner: 'owner',
+  admin: 'admin',
+} as const;
+
+export interface TrustProfile {
+  userId: string;
+  fullName: string;
+  role: TrustProfileRole;
+  verified: boolean;
+  memberSince: string;
+  rentalsCompleted: number;
+  reviewAverage: number | null;
+  reviewCount: number;
+}
+
+export interface VerificationInput {
+  /** @pattern ^/api/photos/[0-9a-f-]{36}$ */
+  documentUrl: string;
+  note?: string | null;
+}
+
+export type VerificationDecisionAction = typeof VerificationDecisionAction[keyof typeof VerificationDecisionAction];
+
+
+export const VerificationDecisionAction = {
+  approve: 'approve',
+  reject: 'reject',
+} as const;
+
+export interface VerificationDecision {
+  action: VerificationDecisionAction;
+  note?: string | null;
+}
+
+export type VerificationKind = typeof VerificationKind[keyof typeof VerificationKind];
+
+
+export const VerificationKind = {
+  owner: 'owner',
+  student: 'student',
+} as const;
+
+export type VerificationStatus = typeof VerificationStatus[keyof typeof VerificationStatus];
+
+
+export const VerificationStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface Verification {
+  id: string;
+  user: UserRef;
+  kind: VerificationKind;
+  documentUrl: string;
+  note: string | null;
+  status: VerificationStatus;
+  adminNote: string | null;
+  createdAt: string;
+  reviewedAt: string | null;
+}
+
+export type MaintenanceRequestCategory = typeof MaintenanceRequestCategory[keyof typeof MaintenanceRequestCategory];
+
+
+export const MaintenanceRequestCategory = {
+  plumbing: 'plumbing',
+  electric: 'electric',
+  appliance: 'appliance',
+  internet: 'internet',
+  other: 'other',
+} as const;
+
+export type MaintenanceRequestStatus = typeof MaintenanceRequestStatus[keyof typeof MaintenanceRequestStatus];
+
+
+export const MaintenanceRequestStatus = {
+  open: 'open',
+  seen: 'seen',
+  in_progress: 'in_progress',
+  fixed: 'fixed',
+} as const;
+
+export interface MaintenanceRequest {
+  id: string;
+  contractId: string;
+  listing: ListingRef;
+  author: UserRef;
+  owner: UserRef;
+  category: MaintenanceRequestCategory;
+  title: string;
+  description: string | null;
+  photoUrl: string | null;
+  status: MaintenanceRequestStatus;
+  ownerNote: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MyVerification {
+  verified: boolean;
+  request: Verification | null;
+}
+
 export type MySituationParameter = Situation;
 
 export type CriteriaBudgetMinParameter = number;
@@ -1366,5 +1792,12 @@ limit?: number;
 
 export type GetAdminReportsParams = {
 status?: ReportStatus;
+};
+
+export type GetAdminVerificationsParams = {
+/**
+ * @pattern ^(pending|approved|rejected)$
+ */
+status?: string;
 };
 

@@ -167,6 +167,10 @@ function ChatScreen() {
           </Pressable>
         ) : null}
 
+        <View testID="safety-banner" style={[styles.safety, { backgroundColor: colors.secondary, borderColor: colors.border }]}>
+          <Feather name="shield" size={14} color={colors.primary} />
+          <Text style={[styles.safetyText, { color: colors.secondaryForeground }]}>{t('verify.scam')}</Text>
+        </View>
         <FlatList
           inverted
           data={items}
@@ -297,6 +301,8 @@ const styles = StyleSheet.create({
   inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8 },
   input: { flex: 1, maxHeight: 120, minHeight: 42, borderWidth: 1, borderRadius: 20, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, fontFamily: 'Inter_400Regular', fontSize: 14 },
   sendButton: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  safety: { flexDirection: 'row', gap: 8, alignItems: 'center', padding: 10, borderBottomWidth: 1 },
+  safetyText: { flex: 1, fontFamily: 'Inter_500Medium', fontSize: 11, lineHeight: 15 },
   blocked: { borderTopWidth: StyleSheet.hairlineWidth, padding: 14 },
   blockedText: { fontFamily: 'Inter_500Medium', fontSize: 13, textAlign: 'center' },
 });

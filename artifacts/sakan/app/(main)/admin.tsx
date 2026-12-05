@@ -1,6 +1,7 @@
 import { RequireAuth } from '@/components/AuthGate';
 import { Feather } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { Redirect, Stack, router } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +11,12 @@ import {
   getGetAdminFeedbackQueryKey,
   getGetAdminReportsQueryKey,
   getGetAdminStatsQueryKey,
+  getGetAdminVerificationsQueryKey,
+  resolveApiUrl,
+  useDecideVerification,
   useGetAdminFeedback,
+  useGetAdminVerifications,
+  type Verification,
   useGetAdminReports,
   useGetAdminStats,
   useResolveReport,
@@ -33,7 +39,7 @@ import { getErrorMessage } from '@/utils/errors';
  *   Feedback → what users wrote, with their star rating.
  */
 
-type Tab = 'reports' | 'feedback';
+type Tab = 'reports' | 'feedback' | 'verifications';
 
 function AdminScreen() {
   const { t } = useTranslation();
@@ -46,6 +52,7 @@ function AdminScreen() {
 
   const stats = useGetAdminStats({ query: { queryKey: getGetAdminStatsQueryKey(), enabled: isAdmin } });
   const reports = useGetAdminReports({ status }, { query: { queryKey: getGetAdminReportsQueryKey({ status }), enabled: isAdmin } });
+  const verifications = useGetAdminVerifications({ status: 'pending' }, { query: { queryKey: getGetAdminVerificationsQueryKey({ status: 'pending' }), enabled: isAdmin && tab === 'verifications' } });
   const feedback = useGetAdminFeedback({ query: { queryKey: getGetAdminFeedbackQueryKey(), enabled: isAdmin && tab === 'feedback' } });
 
   if (user && !isAdmin) return <Redirect href="/profile" />;
@@ -82,6 +89,7 @@ function AdminScreen() {
           options={[
             { value: 'reports' as const, label: t('admin.reports') },
             { value: 'feedback' as const, label: t('admin.feedback') },
+            { value: 'verifications' as const, label: t('admin.verifications') },
           ]}
           value={tab}
           onChange={(value) => value && setTab(value)}
@@ -98,6 +106,12 @@ function AdminScreen() {
             {reports.isLoading ? <ActivityIndicator color={colors.primary} /> : null}
             {reports.data?.length === 0 ? <Text style={[styles.muted, { color: colors.mutedForeground }]}>{t('admin.empty')}</Text> : null}
             {reports.data?.map((report) => <ReportCard key={report.id} report={report} />)}
+          </>
+        ) : tab === 'verifications' ? (
+          <>
+            {verifications.isLoading ? <ActivityIndicator color={colors.primary} /> : null}
+            {verifications.data?.length === 0 ? <Text style={[styles.muted, { color: colors.mutedForeground }]}>{t('admin.empty')}</Text> : null}
+            {verifications.data?.map((item) => <VerificationCard key={item.id} item={item} />)}
           </>
         ) : (
           <>
@@ -116,6 +130,33 @@ function AdminScreen() {
         )}
       </ScrollView>
     </>
+  );
+}
+
+// One verification request: the document photo, who sent it, and Approve / Reject.
+function VerificationCard({ item }: { item: Verification }) {
+  const { t } = useTranslation();
+  const colors = useColors();
+  const queryClient = useQueryClient();
+  const decide = useDecideVerification();
+  const run = (action: 'approve' | 'reject') =>
+    void decide
+      .mutateAsync({ verificationId: item.id, data: { action } })
+      .then(() => queryClient.invalidateQueries({ predicate: (q) => typeof q.queryKey[0] === 'string' && (q.queryKey[0] as string).startsWith('/api/') }));
+  return (
+    <View testID={`verification-${item.id}`} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+      <Text style={[styles.body, { color: colors.cardForeground }]}>{item.user.fullName} · {item.kind}</Text>
+      <Image source={{ uri: resolveApiUrl(item.documentUrl) }} style={{ width: '100%', height: 200, borderRadius: 12 }} contentFit="contain" />
+      {item.note ? <Text style={[styles.muted, { color: colors.mutedForeground }]}>{item.note}</Text> : null}
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <Pressable testID="verification-approve" accessibilityRole="button" onPress={() => run('approve')}>
+          <Text style={[styles.body, { color: '#2F7D5B', fontFamily: 'Inter_700Bold' }]}>{t('admin.approve')}</Text>
+        </Pressable>
+        <Pressable testID="verification-reject" accessibilityRole="button" onPress={() => run('reject')}>
+          <Text style={[styles.body, { color: colors.destructive, fontFamily: 'Inter_700Bold' }]}>{t('admin.rejectVerification')}</Text>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 

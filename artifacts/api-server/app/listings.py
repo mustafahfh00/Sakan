@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 import uuid
 from typing import Any
 
-from sqlalchemy import Float, Select, cast, func, null, or_, select, update
+from sqlalchemy import Float, Select, String, cast, func, null, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
@@ -361,6 +361,17 @@ async def check_photos(session: AsyncSession, urls: list[str], owner_id: uuid.UU
     )
     if owned != len(ids):
         raise ApiError(400, "INVALID_PHOTO", "One of the photos could not be found. Upload it again.")
+    # Scam guard: the very same picture already uploaded by SOMEONE ELSE is probably copied from another listing.
+    mine = select(UploadedPhoto.content_hash).where(UploadedPhoto.id.in_(ids)).subquery()
+    copied = await session.scalar(
+        select(func.count())
+        .select_from(UploadedPhoto)
+        .join(mine, UploadedPhoto.content_hash == mine.c.content_hash)
+        .join(ListingPhoto, ListingPhoto.url == func.concat("/api/photos/", cast(UploadedPhoto.id, String)))
+        .where(UploadedPhoto.owner_id != owner_id)
+    )
+    if copied:
+        raise ApiError(400, "DUPLICATE_PHOTO", "This photo is already used by another person's listing. Use your own photos.")
 
 
 # Prepares the listing_photos rows to insert, keeping the photo order (0, 1, 2...).
