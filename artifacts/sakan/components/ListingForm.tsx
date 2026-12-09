@@ -63,6 +63,9 @@ function makeSchema(t: TFunction) {
     bathrooms: whole(0, 10),
     maxOccupants: whole(1, 20),
     floor: whole(-3, 60, true),
+    minRentalMonths: whole(1, 60, true),
+    estimatedUtilities: whole(0, 100_000_000, true),
+    rules: z.string().trim().max(2000),
     furnished: z.enum(FURNISHED_OPTIONS),
     genderPreference: z.enum(GENDER_PREFERENCES),
     neighborhoodId: z.number({ message: t('listings.validation.neighborhood') }).nullable().refine((v) => v != null, {
@@ -97,6 +100,9 @@ function fromListing(listing?: ListingDetail): ListingFormValues {
     rentAmount: listing ? String(listing.rentAmount) : '',
     currency: listing?.currency ?? 'IQD',
     deposit: listing?.deposit != null ? String(listing.deposit) : '',
+    minRentalMonths: listing?.minRentalMonths != null ? String(listing.minRentalMonths) : '',
+    estimatedUtilities: listing?.estimatedUtilities != null ? String(listing.estimatedUtilities) : '',
+    rules: listing?.rules ?? '',
     bedrooms: listing ? String(listing.bedrooms) : '1',
     bathrooms: listing ? String(listing.bathrooms) : '1',
     maxOccupants: listing ? String(listing.maxOccupants) : '1',
@@ -126,6 +132,9 @@ function toListingInput(values: ListingFormValues): ListingInput {
     rentAmount: Number(values.rentAmount),
     currency: values.currency,
     deposit: optionalInt(values.deposit),
+    minRentalMonths: optionalInt(values.minRentalMonths),
+    estimatedUtilities: optionalInt(values.estimatedUtilities),
+    rules: values.rules.trim() || null,
     bedrooms: Number(values.bedrooms),
     bathrooms: Number(values.bathrooms),
     maxOccupants: Number(values.maxOccupants),
@@ -235,7 +244,7 @@ export function ListingForm({ listing, submitLabel, onSubmit }: Props) {
   });
 
   const textField = (
-    name: 'title' | 'description' | 'addressText' | 'availableFrom',
+    name: 'title' | 'description' | 'addressText' | 'availableFrom' | 'rules',
     label: string,
     extra: Partial<React.ComponentProps<typeof FormField>> = {},
   ) => (
@@ -257,7 +266,7 @@ export function ListingForm({ listing, submitLabel, onSubmit }: Props) {
   );
 
   const numberField = (
-    name: 'rentAmount' | 'deposit' | 'bedrooms' | 'bathrooms' | 'maxOccupants' | 'floor',
+    name: 'rentAmount' | 'deposit' | 'minRentalMonths' | 'estimatedUtilities' | 'bedrooms' | 'bathrooms' | 'maxOccupants' | 'floor',
     label: string,
     allowNegative = false,
   ) => (
@@ -450,6 +459,14 @@ export function ListingForm({ listing, submitLabel, onSubmit }: Props) {
             )}
           />
         ) : null}
+      </Group>
+
+      <Group title={t('plat.form.terms')}>
+        <View style={styles.row}>
+          <View style={styles.flex}>{numberField('minRentalMonths', t('plat.form.minMonths'))}</View>
+          <View style={styles.flex}>{numberField('estimatedUtilities', t('plat.form.utilities'))}</View>
+        </View>
+        {textField('rules', t('plat.form.rules'), { multiline: true })}
       </Group>
 
       {textField('availableFrom', t('listings.form.availableFrom'), { keyboardType: 'numbers-and-punctuation', placeholder: today() })}

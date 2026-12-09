@@ -12,5 +12,4 @@ export type ViewingRespondAction = typeof ViewingRespondAction[keyof typeof View
 export const ViewingRespondAction = {
   confirm: 'confirm',
   decline: 'decline',
-  reschedule: 'reschedule',
 } as const;

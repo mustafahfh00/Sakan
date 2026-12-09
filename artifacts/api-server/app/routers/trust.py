@@ -28,7 +28,6 @@ from ..schemas_trust import (
     VerificationInput,
 )
 from .moderation import Admin, require_admin
-from .rental import notify
 
 router = APIRouter(tags=["trust"])
 
@@ -66,10 +65,11 @@ async def request_verification(body: VerificationInput, user_id: CurrentUserId, 
         raise ApiError(403, "WRONG_ROLE", "Only students and owners can be verified.")
     photo_id = uuid.UUID(body.documentUrl.rsplit("/", 1)[1])
     mine = await session.scalar(
-        select(m.UploadedPhoto.id).where(m.UploadedPhoto.id == photo_id, m.UploadedPhoto.owner_id == viewer.id)
+        select(m.PrivateDocument.id).where(m.PrivateDocument.id == photo_id, m.PrivateDocument.owner_id == viewer.id,
+                                           m.PrivateDocument.purpose == "verification")
     )
     if mine is None:
-        raise ApiError(400, "INVALID_PHOTO", "Upload the document photo first, then send it.")
+        raise ApiError(400, "INVALID_PHOTO", "Upload the document first, then send it.")
     if await is_verified(session, viewer.id):
         raise ApiError(409, "ALREADY_VERIFIED", "You are already verified.")
     pending = await session.scalar(

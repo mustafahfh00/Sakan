@@ -5,10 +5,18 @@ import datetime as dt
 import pytest
 
 from .conftest import user_id
-from .test_rental import apply, signed_contract
+from .helpers import accepted_agreement, active_contract
+
+signed_contract = active_contract
 
 
-def upload(client, headers, extra=b"\x00"):
+def upload(client, headers, extra=b"\x00", purpose="verification"):
+    response = client.post(f"/api/documents?purpose={purpose}", headers=headers, files={"file": ("a.png", b"\x89PNG\r\n\x1a\n" + extra * 32)})
+    assert response.status_code == 201, response.json()
+    return response.json()["url"]
+
+
+def upload_public(client, headers, extra=b"\x00"):
     response = client.post("/api/photos", headers=headers, files={"file": ("a.png", b"\x89PNG\r\n\x1a\n" + extra * 32)})
     assert response.status_code == 201, response.json()
     return response.json()["url"]
@@ -59,9 +67,9 @@ def test_rejected_can_try_again(client, make_user, make_admin):
 
 def test_copied_photo_is_blocked(client, make_user, post_listing):
     honest, thief = make_user("owner"), make_user("owner")
-    original = upload(client, honest, b"\x09")
+    original = upload_public(client, honest, b"\x09")
     post_listing(honest, photos=[original])
-    copy = upload(client, thief, b"\x09")  # identical bytes
+    copy = upload_public(client, thief, b"\x09")  # identical bytes
     response = client.post("/api/listings", headers=thief, json={
         "type": "private_room", "title": "Copied room", "description": "Quiet furnished room near everything.",
         "rentAmount": 100000, "bedrooms": 1, "bathrooms": 1, "furnished": "yes", "maxOccupants": 1,
@@ -78,7 +86,7 @@ def test_maintenance_flow(client, people):
     contract = signed_contract(client, student, owner, listing)
     assert contract["status"] == "active"
 
-    photo = upload(client, student, b"\x05")
+    photo = upload(client, student, b"\x05", purpose="maintenance")
     created = client.post("/api/maintenance", headers=student, json={
         "contractId": contract["id"], "category": "plumbing", "title": "Leaking tap", "description": "Kitchen", "photoUrl": photo,
     })
@@ -94,15 +102,33 @@ def test_maintenance_flow(client, people):
     assert client.post(f"/api/maintenance/{request['id']}/status", headers=owner, json={"status": "seen"}).status_code == 400
     assert client.get("/api/me/rental-counts", headers=owner).json()["maintenance"] == 0
     assert len(client.get("/api/maintenance", headers=owner).json()) == 1
-    chat = client.get("/api/conversations", headers=student).json()[0]
-    assert "fixed" in chat["lastMessage"]["body"]
+    assert any(n["kind"] == "maintenance_updated" and "ixed" in n["title"] for n in client.get("/api/notifications", headers=student).json()["items"])
 
 
 def test_maintenance_needs_active_tenant(client, people, make_user):
     student, owner, listing = people
-    application = apply(client, student, listing).json()
-    client.post(f"/api/applications/{application['id']}/decision", headers=owner, json={"action": "accept"})
-    contract = client.post("/api/contracts", headers=owner, json={"applicationId": application["id"]}).json()
+    _, contract = accepted_agreement(client, student, owner, listing)
     body = {"contractId": contract["id"], "title": "Broken AC"}
     assert client.post("/api/maintenance", headers=student, json=body).status_code == 400  # not signed yet
     assert client.post("/api/maintenance", headers=owner, json=body).status_code == 404  # owners can't file them
+
+
+def test_private_documents_are_not_public(client, people, make_user, make_admin):
+    student, owner, listing = people
+    doc = upload(client, student, b"\x11")
+    assert client.get(doc).status_code == 401  # no token, no document
+    assert client.get(doc, headers=student).status_code == 200
+    assert client.get(doc, headers=owner).status_code == 404  # another user
+    assert client.get(doc, headers=make_user("owner")).status_code == 404
+    assert client.get(doc, headers=make_admin()).status_code == 200  # admins review verification documents
+    # a verification document must be a private document, not a public listing photo
+    public = client.post("/api/photos", headers=student, files={"file": ("a.png", b"\x89PNG\r\n\x1a\n" + b"\x12" * 32)}).json()["url"]
+    assert client.post("/api/verifications", headers=student, json={"documentUrl": public}).status_code == 400
+    # maintenance photos are readable by the home's owner only after a request references them
+    contract = signed_contract(client, student, owner, listing)
+    photo = upload(client, student, b"\x13", purpose="maintenance")
+    assert client.get(photo, headers=owner).status_code == 404
+    client.post("/api/maintenance", headers=student, json={"contractId": contract["id"], "title": "Leak", "photoUrl": photo})
+    assert client.get(photo, headers=owner).status_code == 200
+    # wrong purpose is refused when used for verification
+    assert client.post("/api/verifications", headers=student, json={"documentUrl": photo}).status_code == 400

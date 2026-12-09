@@ -16,6 +16,9 @@ export interface Viewing {
   student: UserRef;
   owner: UserRef;
   scheduledAt: string;
+  endsAt: string;
+  proposedAt: string | null;
+  proposedById: string | null;
   mode: ViewingMode;
   note: string | null;
   ownerNote: string | null;

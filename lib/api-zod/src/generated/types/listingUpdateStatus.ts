@@ -6,7 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type ListingUpdateStatus = typeof ListingUpdateStatus[keyof typeof ListingUpdateStatus];
+export type ListingUpdateStatus = typeof ListingUpdateStatus[keyof typeof ListingUpdateStatus] | null;
 
 
 export const ListingUpdateStatus = {

@@ -216,6 +216,11 @@ AvailableFrom = Annotated[dt.date, Field(strict=False)]  # JSON sends dates as "
 Bills = Annotated[list[Bill], Field(max_length=5), AfterValidator(_unique)]
 Amenities = Annotated[list[Amenity], Field(max_length=9), AfterValidator(_unique)]
 Photos = Annotated[list[PhotoUrl], Field(max_length=10), AfterValidator(_unique)]
+MinMonths = Annotated[int, Field(ge=1, le=60)]
+Utilities = Annotated[int, Field(ge=0, le=100_000_000)]
+Rules = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
+ElectricityKind = Literal["grid_24h", "grid_and_generator", "limited"]
+WaterKind = Literal["always", "scheduled", "tank"]
 
 
 # POST /api/listings — everything needed to post a new listing (with the limits for each field).
@@ -241,6 +246,12 @@ class ListingInput(RequestModel):
     amenities: Amenities = []
     availableFrom: AvailableFrom
     photos: Photos = []
+    minRentalMonths: MinMonths | None = None
+    estimatedUtilities: Utilities | None = None
+    rules: Rules | None = None
+    electricity: ElectricityKind | None = None
+    water: WaterKind | None = None
+    internetAvailable: bool | None = None
 
     @model_validator(mode="after")
     def _coordinates_together(self) -> "ListingInput":
@@ -274,8 +285,16 @@ class ListingUpdate(RequestModel):
     availableFrom: AvailableFrom | None = None
     photos: Photos | None = None
     status: OwnerSettableStatus | None = None
+    minRentalMonths: MinMonths | None = None
+    estimatedUtilities: Utilities | None = None
+    rules: Rules | None = None
+    electricity: ElectricityKind | None = None
+    water: WaterKind | None = None
+    internetAvailable: bool | None = None
 
-    NULLABLE: ClassVar[frozenset[str]] = frozenset({"deposit", "floor", "lat", "lng"})
+    NULLABLE: ClassVar[frozenset[str]] = frozenset(
+        {"deposit", "floor", "lat", "lng", "minRentalMonths", "estimatedUtilities", "rules", "electricity", "water", "internetAvailable"}
+    )
 
     @model_validator(mode="after")
     def _check(self) -> "ListingUpdate":
@@ -342,6 +361,13 @@ class ListingDetail(ListingSummary):
     amenities: list[str]
     addressText: str
     showExactLocation: bool
+    minRentalMonths: int | None
+    estimatedUtilities: int | None  # per month, in the same currency as the rent. Stated by the owner, not verified.
+    rules: str | None
+    electricity: ElectricityKind | None
+    water: WaterKind | None
+    internetAvailable: bool | None
+    ownerVerified: bool  # true only if the platform checked this owner's document (everything else is owner-stated)
     photos: list[ListingPhoto]
     owner: ListingOwner
     viewCount: int

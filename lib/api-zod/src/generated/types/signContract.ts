@@ -12,4 +12,6 @@ export interface SignContract {
      * @maxLength 120
      */
   signatureName: string;
+  /** @minimum 1 */
+  version: number;
 }

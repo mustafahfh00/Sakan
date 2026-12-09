@@ -7,7 +7,7 @@
  */
 
 export interface VerificationInput {
-  /** @pattern ^/api/photos/[0-9a-f-]{36}$ */
+  /** @pattern ^/api/documents/[0-9a-f-]{36}$ */
   documentUrl: string;
   note?: string | null;
 }

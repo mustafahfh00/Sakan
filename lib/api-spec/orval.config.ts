@@ -50,7 +50,7 @@ export default defineConfig({
       // and the app has no form to validate for them.
       filters: {
         mode: "exclude",
-        tags: ["photos"],
+        tags: ["photos", "documents"],
       },
     },
     output: {

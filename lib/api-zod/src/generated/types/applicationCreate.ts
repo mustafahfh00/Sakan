@@ -19,5 +19,8 @@ export interface ApplicationCreate {
      * @maximum 10
      */
   occupants?: number;
+  budgetMonthly?: number | null;
+  livingWithRoommates?: boolean;
+  requirements?: string | null;
   message?: string | null;
 }

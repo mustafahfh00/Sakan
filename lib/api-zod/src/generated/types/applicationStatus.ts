@@ -10,9 +10,12 @@ export type ApplicationStatus = typeof ApplicationStatus[keyof typeof Applicatio
 
 
 export const ApplicationStatus = {
-  pending: 'pending',
-  accepted: 'accepted',
-  rejected: 'rejected',
+  submitted: 'submitted',
+  under_review: 'under_review',
+  clarification_requested: 'clarification_requested',
+  offer_received: 'offer_received',
+  declined: 'declined',
   withdrawn: 'withdrawn',
-  contracted: 'contracted',
+  expired: 'expired',
+  converted: 'converted',
 } as const;

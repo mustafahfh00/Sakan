@@ -5,15 +5,17 @@
  * Sakan student housing API
  * OpenAPI spec version: 0.1.0
  */
-import type { Amenity } from './amenity';
-import type { Bill } from './bill';
-import type { Currency } from './currency';
-import type { Furnished } from './furnished';
-import type { GenderPreference } from './genderPreference';
-import type { ListingType } from './listingType';
+import type { ListingInputAmenitiesItem } from './listingInputAmenitiesItem';
+import type { ListingInputBillsIncludedItem } from './listingInputBillsIncludedItem';
+import type { ListingInputCurrency } from './listingInputCurrency';
+import type { ListingInputElectricity } from './listingInputElectricity';
+import type { ListingInputFurnished } from './listingInputFurnished';
+import type { ListingInputGenderPreference } from './listingInputGenderPreference';
+import type { ListingInputType } from './listingInputType';
+import type { ListingInputWater } from './listingInputWater';
 
 export interface ListingInput {
-  type: ListingType;
+  type: ListingInputType;
   /**
      * @minLength 5
      * @maxLength 160
@@ -29,14 +31,9 @@ export interface ListingInput {
      * @exclusiveMinimum 0
      */
   rentAmount: number;
-  currency?: Currency;
+  currency?: ListingInputCurrency;
   /** @maxItems 5 */
-  billsIncluded?: Bill[];
-  /**
-     * @minimum 0
-     * @maximum 100000000
-     * @nullable
-     */
+  billsIncluded?: ListingInputBillsIncludedItem[];
   deposit?: number | null;
   /**
      * @minimum 0
@@ -48,46 +45,36 @@ export interface ListingInput {
      * @maximum 10
      */
   bathrooms: number;
-  /**
-     * @minimum -3
-     * @maximum 60
-     * @nullable
-     */
   floor?: number | null;
-  furnished: Furnished;
+  furnished: ListingInputFurnished;
   /**
      * @minimum 1
      * @maximum 20
      */
   maxOccupants: number;
-  genderPreference?: GenderPreference;
-  /** @minimum 1 */
+  genderPreference?: ListingInputGenderPreference;
+  /** @exclusiveMinimum 0 */
   neighborhoodId: number;
   /**
      * @minLength 3
      * @maxLength 300
      */
   addressText: string;
-  /**
-     * @minimum 34.5
-     * @maximum 36.6
-     * @nullable
-     */
   lat?: number | null;
-  /**
-     * @minimum 44.5
-     * @maximum 46.4
-     * @nullable
-     */
   lng?: number | null;
   showExactLocation?: boolean;
   /** @maxItems 9 */
-  amenities?: Amenity[];
+  amenities?: ListingInputAmenitiesItem[];
   availableFrom: Date;
   /**
-     * URLs from POST /photos, or https:// links
      * @maxItems 10
      * @items.maxLength 2048
      */
   photos?: string[];
+  minRentalMonths?: number | null;
+  estimatedUtilities?: number | null;
+  rules?: string | null;
+  electricity?: ListingInputElectricity;
+  water?: ListingInputWater;
+  internetAvailable?: boolean | null;
 }

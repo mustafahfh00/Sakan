@@ -19,7 +19,7 @@ from ..listings import listing_refs
 from ..profiles import active_user
 from ..schemas import UserRef
 from ..schemas_trust import MaintenanceCreate, MaintenanceRequest, MaintenanceUpdate
-from .rental import notify
+from ..notifications import push
 
 router = APIRouter(tags=["maintenance"])
 
@@ -55,7 +55,8 @@ async def create_request(body: MaintenanceCreate, user_id: CurrentUserId, sessio
         raise ApiError(400, "NOT_ACTIVE", "You can report problems while your lease is active.")
     if body.photoUrl is not None:
         photo = uuid.UUID(body.photoUrl.rsplit("/", 1)[1])
-        if await session.scalar(select(m.UploadedPhoto.id).where(m.UploadedPhoto.id == photo, m.UploadedPhoto.owner_id == viewer.id)) is None:
+        if await session.scalar(select(m.PrivateDocument.id).where(m.PrivateDocument.id == photo, m.PrivateDocument.owner_id == viewer.id,
+                                                         m.PrivateDocument.purpose == "maintenance")) is None:
             raise ApiError(400, "INVALID_PHOTO", "One of the photos could not be found. Upload it again.")
     row = m.MaintenanceRequest(
         id=uuid.uuid4(), contract_id=contract.id, listing_id=contract.listing_id, author_id=viewer.id,
@@ -63,7 +64,7 @@ async def create_request(body: MaintenanceCreate, user_id: CurrentUserId, sessio
         photo_url=body.photoUrl,
     )
     session.add(row)
-    await notify(session, viewer.id, contract.owner_id, contract.listing_id, f"🔧 Maintenance request: {body.title}")
+    await push(session, contract.owner_id, "maintenance_requested", "New maintenance request", body.title, f"/contracts/{contract.id}")
     await session.commit()
     await session.refresh(row)
     return (await _out(session, [row]))[0]
@@ -95,7 +96,6 @@ async def update_status(requestId: uuid.UUID, body: MaintenanceUpdate, user_id: 
     if row.status == "fixed":
         raise ApiError(400, "ALREADY_FIXED", "This request is already fixed.")
     row.status, row.owner_note, row.updated_at = body.status, body.note or row.owner_note, dt.datetime.now(dt.timezone.utc)
-    text = f"🔧 “{row.title}” is {LABELS[body.status]}." + (f" Note: {body.note}" if body.note else "")
-    await notify(session, viewer.id, row.author_id, row.listing_id, text)
+    await push(session, row.author_id, "maintenance_updated", f"Maintenance: {LABELS[body.status]}", row.title, f"/contracts/{row.contract_id}")
     await session.commit()
     return (await _out(session, [row]))[0]

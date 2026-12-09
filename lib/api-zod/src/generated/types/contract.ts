@@ -5,7 +5,9 @@
  * Sakan student housing API
  * OpenAPI spec version: 0.1.0
  */
+import type { Acknowledgment } from './acknowledgment';
 import type { ContractCurrency } from './contractCurrency';
+import type { ContractPaymentFrequency } from './contractPaymentFrequency';
 import type { ContractStatus } from './contractStatus';
 import type { ListingRef } from './listingRef';
 import type { UserRef } from './userRef';
@@ -13,6 +15,9 @@ import type { UserRef } from './userRef';
 export interface Contract {
   id: string;
   applicationId: string;
+  offerId: string | null;
+  referenceNo: string | null;
+  version: number;
   listing: ListingRef;
   owner: UserRef;
   student: UserRef;
@@ -23,11 +28,14 @@ export interface Contract {
   endDate: Date;
   leaseMonths: number;
   rentDueDay: number;
+  occupants: number;
+  paymentFrequency: ContractPaymentFrequency;
   terms: string;
   status: ContractStatus;
   ownerSignature: string | null;
   ownerSignedAt: string | null;
   studentSignature: string | null;
   studentSignedAt: string | null;
+  acknowledgments: Acknowledgment[];
   createdAt: string;
 }

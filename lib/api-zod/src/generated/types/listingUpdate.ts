@@ -5,93 +5,41 @@
  * Sakan student housing API
  * OpenAPI spec version: 0.1.0
  */
-import type { Amenity } from './amenity';
-import type { Bill } from './bill';
-import type { Currency } from './currency';
-import type { Furnished } from './furnished';
-import type { GenderPreference } from './genderPreference';
-import type { ListingType } from './listingType';
+import type { ListingUpdateCurrency } from './listingUpdateCurrency';
+import type { ListingUpdateElectricity } from './listingUpdateElectricity';
+import type { ListingUpdateFurnished } from './listingUpdateFurnished';
+import type { ListingUpdateGenderPreference } from './listingUpdateGenderPreference';
 import type { ListingUpdateStatus } from './listingUpdateStatus';
+import type { ListingUpdateType } from './listingUpdateType';
+import type { ListingUpdateWater } from './listingUpdateWater';
 
-/**
- * Send only the fields to change. Sending photos replaces all photos.
- */
 export interface ListingUpdate {
-  type?: ListingType;
-  /**
-     * @minLength 5
-     * @maxLength 160
-     */
-  title?: string;
-  /**
-     * @minLength 20
-     * @maxLength 3000
-     */
-  description?: string;
-  /**
-     * @maximum 100000000
-     * @exclusiveMinimum 0
-     */
-  rentAmount?: number;
-  currency?: Currency;
-  /** @maxItems 5 */
-  billsIncluded?: Bill[];
-  /**
-     * @minimum 0
-     * @maximum 100000000
-     * @nullable
-     */
+  type?: ListingUpdateType;
+  title?: string | null;
+  description?: string | null;
+  rentAmount?: number | null;
+  currency?: ListingUpdateCurrency;
+  billsIncluded?: ('water' | 'electricity' | 'generator' | 'internet' | 'gas')[] | null;
   deposit?: number | null;
-  /**
-     * @minimum 0
-     * @maximum 20
-     */
-  bedrooms?: number;
-  /**
-     * @minimum 0
-     * @maximum 10
-     */
-  bathrooms?: number;
-  /**
-     * @minimum -3
-     * @maximum 60
-     * @nullable
-     */
+  bedrooms?: number | null;
+  bathrooms?: number | null;
   floor?: number | null;
-  furnished?: Furnished;
-  /**
-     * @minimum 1
-     * @maximum 20
-     */
-  maxOccupants?: number;
-  genderPreference?: GenderPreference;
-  /** @minimum 1 */
-  neighborhoodId?: number;
-  /**
-     * @minLength 3
-     * @maxLength 300
-     */
-  addressText?: string;
-  /**
-     * @minimum 34.5
-     * @maximum 36.6
-     * @nullable
-     */
+  furnished?: ListingUpdateFurnished;
+  maxOccupants?: number | null;
+  genderPreference?: ListingUpdateGenderPreference;
+  neighborhoodId?: number | null;
+  addressText?: string | null;
   lat?: number | null;
-  /**
-     * @minimum 44.5
-     * @maximum 46.4
-     * @nullable
-     */
   lng?: number | null;
-  showExactLocation?: boolean;
-  /** @maxItems 9 */
-  amenities?: Amenity[];
-  availableFrom?: Date;
-  /**
-     * @maxItems 10
-     * @items.maxLength 2048
-     */
-  photos?: string[];
+  showExactLocation?: boolean | null;
+  amenities?: ('AC' | 'heating' | 'washing_machine' | 'kitchen' | 'balcony' | 'parking' | 'elevator' | 'security' | 'internet')[] | null;
+  availableFrom?: Date | null;
+  photos?: string[] | null;
   status?: ListingUpdateStatus;
+  minRentalMonths?: number | null;
+  estimatedUtilities?: number | null;
+  rules?: string | null;
+  electricity?: ListingUpdateElectricity;
+  water?: ListingUpdateWater;
+  internetAvailable?: boolean | null;
 }

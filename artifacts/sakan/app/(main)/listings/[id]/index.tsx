@@ -12,6 +12,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   useWindowDimensions,
 } from 'react-native';
@@ -22,6 +23,15 @@ import {
   getGetUniversitiesQueryKey,
   resolveApiUrl,
   useGetListingReviews,
+  getGetFavoritesQueryKey,
+  getGetViewingChecklistQueryKey,
+  getGetApplicationsQueryKey,
+  useGetApplications,
+  useGetFavorites,
+  useGetViewingChecklist,
+  useSaveListing,
+  useUnsaveListing,
+  useSaveViewingChecklist,
   useGetUserTrust,
   getGetUserTrustQueryKey,
   useGetUniversities,
@@ -33,6 +43,7 @@ import {
   type ListingUpdateStatus,
 } from '@workspace/api-client-react';
 import { useAuthPrompt } from '@/components/AuthGate';
+import { Hint } from '@/components/RentalUI';
 import { LeafletMap, type MapMarker } from '@/components/LeafletMap';
 import { PrimaryButton } from '@/components/PrimaryButton';
 import { ApplySheet, ViewingSheet } from '@/components/RentalSheets';
@@ -93,10 +104,24 @@ function ListingView({ listing }: { listing: ListingDetail }) {
   const trust = useGetUserTrust(listing.owner.id, { query: { queryKey: getGetUserTrustQueryKey(listing.owner.id) } });
   const reviews = useGetListingReviews(listing.id, { query: { queryKey: getGetListingReviewsQueryKey(listing.id) } });
   const confirmedDays = daysSince(listing.lastConfirmedAt);
+  const queryClient = useQueryClient();
+  const { user: me } = useAuth();
+  const isStudent = Boolean(me) && me?.role !== 'owner' && me?.role !== 'admin';
+  const favorites = useGetFavorites({ query: { queryKey: getGetFavoritesQueryKey(), enabled: isStudent } });
+  const saved = Boolean(favorites.data?.some((f) => f.id === listing.id));
+  const save = useSaveListing();
+  const unsave = useUnsaveListing();
+  const myApps = useGetApplications({ listingId: listing.id }, { query: { queryKey: getGetApplicationsQueryKey({ listingId: listing.id }), enabled: isStudent } });
+  const myApp = myApps.data?.find((a) => ['submitted', 'under_review', 'clarification_requested', 'offer_received', 'converted'].includes(a.status));
   const chat = useOpenChat();
   const { user } = useAuth();
   // Guests can read the whole listing; contacting or reporting asks them to make an account first.
   const auth = useAuthPrompt();
+  const toggleSaved = () =>
+    auth.require(t('gate.reason.contactOwner'), () => {
+      const op = saved ? unsave.mutateAsync({ listingId: listing.id }) : save.mutateAsync({ listingId: listing.id });
+      void op.then(() => queryClient.invalidateQueries({ queryKey: getGetFavoritesQueryKey() }));
+    });
   const universities = useGetUniversities({ query: { queryKey: getGetUniversitiesQueryKey(), staleTime: 60 * 60_000 } });
   const university = universities.data?.find((u) => u.id === user?.universityId);
   const markers = useMemo<MapMarker[]>(
@@ -157,7 +182,15 @@ function ListingView({ listing }: { listing: ListingDetail }) {
         ) : null}
 
         <View style={styles.titleBlock}>
-          <Text style={[styles.type, { color: colors.primary }]}>{t(`listings.type.${listing.type}`).toUpperCase()}</Text>
+          <View style={styles.row}>
+            <Text style={[styles.type, { color: colors.primary, flex: 1 }]}>{t(`listings.type.${listing.type}`).toUpperCase()}</Text>
+            {!listing.isMine && me?.role !== 'owner' ? (
+              <Pressable testID="save-listing" accessibilityRole="button" accessibilityState={{ selected: saved }} accessibilityLabel={saved ? t('plat.unsave') : t('plat.save')} onPress={toggleSaved} hitSlop={8} style={styles.saveBtn}>
+                <Feather name={saved ? 'check-circle' : 'bookmark'} size={16} color={colors.primary} />
+                <Text style={[styles.link, { color: colors.primary }]}>{saved ? t('plat.saved') : t('plat.save')}</Text>
+              </Pressable>
+            ) : null}
+          </View>
           <Text style={[styles.title, { color: colors.foreground }]}>{listing.title}</Text>
           <View style={styles.priceRow}>
             <Text style={[styles.price, { color: colors.foreground }]}>{formatRent(listing.rentAmount, listing.currency)}</Text>
@@ -189,6 +222,8 @@ function ListingView({ listing }: { listing: ListingDetail }) {
           />
         </View>
 
+        <CostBreakdown listing={listing} />
+
         <Section title={t('listings.detail.about')}>
           <Text style={[styles.body, { color: colors.cardForeground }]}>{listing.description}</Text>
         </Section>
@@ -199,6 +234,17 @@ function ListingView({ listing }: { listing: ListingDetail }) {
             empty={t('listings.detail.noBills')}
           />
         </Section>
+
+        {listing.rules || listing.minRentalMonths || listing.internetAvailable != null ? (
+          <Section title={t('plat.listing.houseInfo')}>
+            <Hint text={t('plat.listing.ownerStated')} />
+            {listing.minRentalMonths ? <Text style={[styles.body, { color: colors.cardForeground }]}>{t('plat.apply.minStay', { count: listing.minRentalMonths })}</Text> : null}
+            {listing.internetAvailable != null ? <Text style={[styles.body, { color: colors.cardForeground }]}>{listing.internetAvailable ? t('plat.listing.internetYes') : t('plat.listing.internetNo')}</Text> : null}
+            {listing.rules ? <Text style={[styles.body, { color: colors.cardForeground }]}>{listing.rules}</Text> : null}
+          </Section>
+        ) : null}
+
+        {isStudent ? <ViewingNotes listingId={listing.id} /> : null}
 
         {listing.amenities.length ? (
           <Section title={t('listings.detail.amenities')}>
@@ -292,10 +338,19 @@ function ListingView({ listing }: { listing: ListingDetail }) {
               onPress={() => auth.require(t('gate.reason.contactOwner'), () => void chat.open(listing.owner.id, listing.id))}
             />
             {listing.status === 'active' && user?.role !== 'owner' && user?.role !== 'admin' ? (
-              <>
-                <PrimaryButton testID="request-viewing" title={t('rental.viewing.button')} icon="calendar" onPress={() => auth.require(t('gate.reason.contactOwner'), () => setSheet('viewing'))} />
-                <PrimaryButton testID="apply-to-rent" title={t('rental.apply.button')} icon="key" onPress={() => auth.require(t('gate.reason.contactOwner'), () => setSheet('apply'))} />
-              </>
+              myApp ? (
+                <PrimaryButton
+                  testID="view-application"
+                  title={t(`plat.stage.${myApp.status === 'offer_received' ? 'offer' : myApp.status === 'converted' ? 'rental' : 'application'}`)}
+                  icon="file-text"
+                  onPress={() => router.push(myApp.status === 'converted' && myApp.contractId ? `/contracts/${myApp.contractId}` : `/applications/${myApp.id}`)}
+                />
+              ) : (
+                <>
+                  <PrimaryButton testID="request-viewing" title={t('rental.viewing.button')} icon="calendar" onPress={() => auth.require(t('gate.reason.contactOwner'), () => setSheet('viewing'))} />
+                  <PrimaryButton testID="apply-to-rent" title={t('rental.apply.button')} icon="key" onPress={() => auth.require(t('gate.reason.contactOwner'), () => setSheet('apply'))} />
+                </>
+              )
             ) : null}
             {chat.error ? <Text style={[styles.muted, { color: colors.destructive }]}>{getErrorMessage(chat.error, '')}</Text> : null}
             <Pressable testID="report-listing" accessibilityRole="button" onPress={() => auth.require(t('gate.reason.report'), () => setReporting(true))} style={styles.reportLink}>
@@ -310,6 +365,63 @@ function ListingView({ listing }: { listing: ListingDetail }) {
       <ReportSheet target={reporting ? { type: 'listing', id: listing.id } : null} onClose={() => setReporting(false)} />
       {auth.sheet}
     </ScrollView>
+  );
+}
+
+// What it really costs per month, and the share per person for shared homes.
+function CostBreakdown({ listing }: { listing: ListingDetail }) {
+  const { t } = useTranslation();
+  const colors = useColors();
+  const included = listing.billsIncluded.length > 0;
+  const utilities = listing.estimatedUtilities ?? 0;
+  const monthly = listing.rentAmount + (included ? 0 : utilities);
+  const share = listing.maxOccupants > 1 && listing.type === 'apartment' ? Math.ceil(monthly / listing.maxOccupants) : null;
+  const row = (label: string, value: string, strong?: boolean) => (
+    <View style={styles.costRow}>
+      <Text style={[styles.cardText, { color: colors.cardForeground, fontFamily: strong ? 'Inter_700Bold' : 'Inter_500Medium' }]}>{label}</Text>
+      <Text style={[styles.cardText, { color: colors.cardForeground, flex: 0, fontFamily: strong ? 'Inter_700Bold' : 'Inter_600SemiBold' }]}>{value}</Text>
+    </View>
+  );
+  return (
+    <Section title={t('plat.cost.title')}>
+      <View testID="cost-breakdown" style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
+        {row(t('plat.cost.rent'), formatRent(listing.rentAmount, listing.currency))}
+        {utilities && !included ? row(t('plat.cost.utilities'), `~${formatRent(utilities, listing.currency)}`) : null}
+        {included ? row(t('plat.cost.included'), listing.billsIncluded.map((b) => t(`listings.bill.${b}`)).join(', ')) : null}
+        {row(t('plat.cost.monthly'), formatRent(monthly, listing.currency), true)}
+        {share ? row(t('plat.cost.share', { count: listing.maxOccupants }), formatRent(share, listing.currency)) : null}
+        {row(t('plat.cost.deposit'), listing.deposit ? formatRent(listing.deposit, listing.currency) : t('listings.detail.noDeposit'))}
+        {row(t('plat.cost.upfront'), formatRent(monthly + (listing.deposit ?? 0), listing.currency), true)}
+        <Text style={[styles.muted, { color: colors.mutedForeground }]}>{t('plat.cost.note')}</Text>
+      </View>
+    </Section>
+  );
+}
+
+// A private checklist for the student to tick during the visit, plus notes only they can see.
+const CHECK_KEYS = ['water', 'electricity', 'doors_windows', 'furniture', 'internet', 'utilities', 'terms'] as const;
+function ViewingNotes({ listingId }: { listingId: string }) {
+  const { t } = useTranslation();
+  const colors = useColors();
+  const queryClient = useQueryClient();
+  const q = useGetViewingChecklist(listingId, { query: { queryKey: getGetViewingChecklistQueryKey(listingId) } });
+  const saveIt = useSaveViewingChecklist();
+  const [notes, setNotes] = useState<string | null>(null);
+  const checked = q.data?.checked ?? [];
+  const text = notes ?? q.data?.notes ?? '';
+  const push = (nextChecked: string[], nextNotes: string) =>
+    void saveIt.mutateAsync({ listingId, data: { checked: nextChecked, notes: nextNotes.trim() || null } }).then(() => queryClient.invalidateQueries({ queryKey: getGetViewingChecklistQueryKey(listingId) }));
+  return (
+    <Section title={t('plat.check.title')}>
+      <Hint text={t('plat.check.hint')} />
+      {CHECK_KEYS.map((key) => (
+        <Pressable key={key} testID={`check-${key}`} accessibilityRole="checkbox" accessibilityState={{ checked: checked.includes(key) }} onPress={() => push(checked.includes(key) ? checked.filter((k) => k !== key) : [...checked, key], text)} style={styles.row}>
+          <Feather name={checked.includes(key) ? 'check-square' : 'square'} size={20} color={checked.includes(key) ? '#2F7D5B' : colors.mutedForeground} />
+          <Text style={[styles.cardText, { color: colors.cardForeground }]}>{t(`plat.check.${key}`)}</Text>
+        </Pressable>
+      ))}
+      <TextInput testID="viewing-notes" multiline value={text} onChangeText={setNotes} onBlur={() => notes !== null && push(checked, notes)} maxLength={2000} placeholder={t('plat.check.notes')} placeholderTextColor={colors.mutedForeground} style={[styles.notes, { borderColor: colors.border, color: colors.cardForeground, backgroundColor: colors.card }]} />
+    </Section>
   );
 }
 
@@ -454,6 +566,9 @@ function Banner({ icon, text, tone }: { icon: React.ComponentProps<typeof Feathe
 }
 
 const styles = StyleSheet.create({
+  saveBtn: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  costRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  notes: { borderWidth: 1, borderRadius: 12, padding: 12, minHeight: 80, fontFamily: 'Inter_500Medium', fontSize: 13, textAlignVertical: 'top' },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 10, padding: 24 },
   centeredText: { fontFamily: 'Inter_600SemiBold', fontSize: 14, textAlign: 'center' },
   noPhoto: { alignItems: 'center', justifyContent: 'center' },

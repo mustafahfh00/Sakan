@@ -84,6 +84,8 @@ export function AppMenu({ visible, onClose }: { visible: boolean; onClose: () =>
           items: [
             { key: 'messages', icon: 'message-circle', label: t('menu.messages'), onPress: go('/messages'), badge: unread },
             { key: 'verification', icon: 'shield', label: t('menu.verification'), onPress: go('/verification') },
+            { key: 'saved', icon: 'bookmark', label: t('plat.saved'), onPress: go('/saved') },
+            { key: 'availability', icon: 'calendar', label: t('plat.avail.menu'), onPress: go('/availability') },
             { key: 'rentals', icon: 'key', label: t('menu.rentals'), onPress: go('/rentals'), badge: rentalCount },
             { key: 'recommend', icon: 'star', label: t('menu.recommend'), onPress: go('/recommend') },
             { key: 'assistant', icon: 'zap', label: t('menu.assistant'), onPress: go('/assistant') },

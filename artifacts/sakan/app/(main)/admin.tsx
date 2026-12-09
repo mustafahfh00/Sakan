@@ -1,3 +1,4 @@
+import { AuthImage } from '@/components/AuthImage';
 import { RequireAuth } from '@/components/AuthGate';
 import { Feather } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
@@ -146,7 +147,7 @@ function VerificationCard({ item }: { item: Verification }) {
   return (
     <View testID={`verification-${item.id}`} style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
       <Text style={[styles.body, { color: colors.cardForeground }]}>{item.user.fullName} · {item.kind}</Text>
-      <Image source={{ uri: resolveApiUrl(item.documentUrl) }} style={{ width: '100%', height: 200, borderRadius: 12 }} contentFit="contain" />
+      <AuthImage url={item.documentUrl} style={{ width: '100%', height: 200, borderRadius: 12 }} />
       {item.note ? <Text style={[styles.muted, { color: colors.mutedForeground }]}>{item.note}</Text> : null}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <Pressable testID="verification-approve" accessibilityRole="button" onPress={() => run('approve')}>

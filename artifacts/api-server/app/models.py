@@ -32,8 +32,10 @@ from sqlalchemy import (
     MetaData,
     Numeric,
     PrimaryKeyConstraint,
+    SmallInteger,
     String,
     Text,
+    Time,
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, ENUM, JSONB, UUID
@@ -252,6 +254,12 @@ class Listing(Base):
     available_from: Mapped[dt.date] = mapped_column(Date, nullable=False)
     status: Mapped[str] = mapped_column(listing_status, nullable=False, server_default=text("'active'"))
     # Last time the owner pressed "still available". Older than 30 days → shown as "maybe outdated".
+    min_rental_months: Mapped[int | None] = mapped_column(Integer)
+    estimated_utilities: Mapped[int | None] = mapped_column(Integer)  # per month, same currency as the rent
+    rules: Mapped[str | None] = mapped_column(Text)
+    electricity: Mapped[str | None] = mapped_column(String(24))  # grid_24h / grid_and_generator / limited
+    water: Mapped[str | None] = mapped_column(String(24))  # always / scheduled / tank
+    internet_available: Mapped[bool | None] = mapped_column(Boolean)
     last_confirmed_at: Mapped[dt.datetime] = timestamp_now()
     view_count: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     created_at: Mapped[dt.datetime] = timestamp_now()
@@ -482,11 +490,19 @@ class AiQuery(Base):
 class Viewing(Base):
     __tablename__ = "viewings"
     __table_args__ = (
-        CheckConstraint("status IN ('pending','confirmed','declined','cancelled','completed')", name="viewings_status_check"),
+        CheckConstraint(
+            "status IN ('pending','confirmed','reschedule_requested','declined','cancelled','completed','no_show')",
+            name="viewings_status_check",
+        ),
         CheckConstraint("mode IN ('in_person','video')", name="viewings_mode_check"),
         Index("viewings_listing_id_idx", "listing_id"),
         Index("viewings_student_id_idx", "student_id"),
         Index("viewings_owner_id_idx", "owner_id"),
+        # Hard backstop against double-booking (the API also locks and checks overlaps first).
+        Index("viewings_owner_slot_unique", "owner_id", "scheduled_at", unique=True,
+              postgresql_where=text("status IN ('pending','confirmed','reschedule_requested')")),
+        Index("viewings_student_slot_unique", "student_id", "scheduled_at", unique=True,
+              postgresql_where=text("status IN ('pending','confirmed','reschedule_requested')")),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
@@ -494,10 +510,13 @@ class Viewing(Base):
     student_id: Mapped[uuid.UUID] = user_fk("student_id")
     owner_id: Mapped[uuid.UUID] = user_fk("owner_id")
     scheduled_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ends_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    proposed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))  # a pending reschedule request
+    proposed_by: Mapped[uuid.UUID | None] = user_fk("proposed_by", ondelete="SET NULL", nullable=True)
     mode: Mapped[str] = mapped_column(String(16), nullable=False, server_default=text("'in_person'"))
     note: Mapped[str | None] = mapped_column(String(500))
     owner_note: Mapped[str | None] = mapped_column(String(500))
-    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default=text("'pending'"))
+    status: Mapped[str] = mapped_column(String(24), nullable=False, server_default=text("'pending'"))
     created_at: Mapped[dt.datetime] = timestamp_now()
     updated_at: Mapped[dt.datetime] = timestamp_now()
 
@@ -506,14 +525,17 @@ class Viewing(Base):
 class Application(Base):
     __tablename__ = "applications"
     __table_args__ = (
-        CheckConstraint("status IN ('pending','accepted','rejected','withdrawn','contracted')", name="applications_status_check"),
+        CheckConstraint(
+            "status IN ('submitted','under_review','clarification_requested','offer_received','declined','withdrawn','expired','converted')",
+            name="applications_status_check",
+        ),
         Index("applications_listing_id_idx", "listing_id"),
         Index("applications_student_id_idx", "student_id"),
         Index("applications_owner_id_idx", "owner_id"),
         # A student can have only one open application per listing.
         Index(
             "applications_one_open_per_student_listing_idx", "listing_id", "student_id", unique=True,
-            postgresql_where=text("status IN ('pending','accepted','contracted')"),
+            postgresql_where=text("status IN ('submitted','under_review','clarification_requested','offer_received','converted')"),
         ),
     )
 
@@ -525,9 +547,60 @@ class Application(Base):
     lease_months: Mapped[int] = mapped_column(Integer, nullable=False)
     occupants: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
     message: Mapped[str | None] = mapped_column(String(1000))
-    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default=text("'pending'"))
+    budget_monthly: Mapped[int | None] = mapped_column(Integer)
+    living_with_roommates: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    requirements: Mapped[str | None] = mapped_column(String(500))
+    clarification_note: Mapped[str | None] = mapped_column(String(500))  # the owner's question
+    clarification_reply: Mapped[str | None] = mapped_column(String(500))  # the student's answer
+    expires_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=text("now() + interval '14 days'")
+    )
+    status: Mapped[str] = mapped_column(String(24), nullable=False, server_default=text("'submitted'"))
     created_at: Mapped[dt.datetime] = timestamp_now()
     updated_at: Mapped[dt.datetime] = timestamp_now()
+
+
+# The owner's proposal of rental terms for an application. A change of terms = a NEW version.
+class Offer(Base):
+    __tablename__ = "offers"
+    __table_args__ = (
+        CheckConstraint(
+            "status IN ('pending','accepted','declined','expired','withdrawn','superseded','changes_requested')",
+            name="offers_status_check",
+        ),
+        Index("offers_application_id_idx", "application_id", "version"),
+        Index("offers_student_id_idx", "student_id"),
+        Index("offers_owner_id_idx", "owner_id"),
+        Index("offers_application_version_unique", "application_id", "version", unique=True),
+        Index("offers_one_pending_per_application", "application_id", unique=True, postgresql_where=text("status = 'pending'")),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    application_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("applications.id", ondelete="CASCADE"), nullable=False
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
+    listing_id: Mapped[uuid.UUID] = listing_fk("listing_id", ondelete="CASCADE", nullable=False)
+    owner_id: Mapped[uuid.UUID] = user_fk("owner_id")
+    student_id: Mapped[uuid.UUID] = user_fk("student_id")
+    rent_amount: Mapped[int] = mapped_column(Integer, nullable=False)
+    currency: Mapped[str] = mapped_column(currency, nullable=False, server_default=text("'IQD'"))
+    deposit_amount: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    start_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    lease_months: Mapped[int] = mapped_column(Integer, nullable=False)
+    end_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    included_utilities: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default=EMPTY_TEXT_ARRAY)
+    additional_charges: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    occupants: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
+    payment_frequency: Mapped[str] = mapped_column(String(16), nullable=False, server_default=text("'monthly'"))
+    rent_due_day: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
+    rules: Mapped[str | None] = mapped_column(Text)
+    conditions: Mapped[str | None] = mapped_column(Text)
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), nullable=False, server_default=text("'pending'"))
+    student_note: Mapped[str | None] = mapped_column(String(500))  # why the student declined / asked for changes
+    created_at: Mapped[dt.datetime] = timestamp_now()
+    responded_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 # The rental agreement created from an accepted application. Both sides sign inside the app.
@@ -537,13 +610,15 @@ class Contract(Base):
         CheckConstraint(
             "status IN ('pending_signature','active','cancelled','ended')", name="contracts_status_check"
         ),
+        Index("contracts_one_live_per_application", "application_id", unique=True,
+              postgresql_where=text("status IN ('pending_signature','active')")),
         Index("contracts_student_id_idx", "student_id"),
         Index("contracts_owner_id_idx", "owner_id"),
     )
 
     id: Mapped[uuid.UUID] = uuid_pk()
     application_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True), ForeignKey("applications.id", ondelete="CASCADE"), nullable=False, unique=True
+        UUID(as_uuid=True), ForeignKey("applications.id", ondelete="CASCADE"), nullable=False
     )
     listing_id: Mapped[uuid.UUID] = listing_fk("listing_id", ondelete="CASCADE", nullable=False)
     owner_id: Mapped[uuid.UUID] = user_fk("owner_id")
@@ -556,6 +631,16 @@ class Contract(Base):
     lease_months: Mapped[int] = mapped_column(Integer, nullable=False)
     rent_due_day: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
     terms: Mapped[str] = mapped_column(Text, nullable=False)  # the full agreement text
+    offer_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), ForeignKey("offers.id", ondelete="SET NULL"))
+    reference_no: Mapped[str | None] = mapped_column(String(24), unique=True)
+    version: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
+    terms_hash: Mapped[str | None] = mapped_column(String(64))  # sha256 of the text both sides acknowledged
+    occupants: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
+    payment_frequency: Mapped[str] = mapped_column(String(16), nullable=False, server_default=text("'monthly'"))
+    included_utilities: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default=EMPTY_TEXT_ARRAY)
+    additional_charges: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    rules: Mapped[str | None] = mapped_column(Text)
+    conditions: Mapped[str | None] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(24), nullable=False, server_default=text("'pending_signature'"))
     owner_signature: Mapped[str | None] = mapped_column(String(120))  # the name typed as a signature
     owner_signed_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
@@ -569,7 +654,7 @@ class Contract(Base):
 class Payment(Base):
     __tablename__ = "payments"
     __table_args__ = (
-        CheckConstraint("kind IN ('deposit','rent')", name="payments_kind_check"),
+        CheckConstraint("kind IN ('deposit','rent','other')", name="payments_kind_check"),
         CheckConstraint("status IN ('due','reported','paid')", name="payments_status_check"),
         Index("payments_contract_id_idx", "contract_id", "due_date"),
     )
@@ -664,4 +749,158 @@ class MaintenanceRequest(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False, server_default=text("'open'"))
     owner_note: Mapped[str | None] = mapped_column(String(500))
     created_at: Mapped[dt.datetime] = timestamp_now()
+    updated_at: Mapped[dt.datetime] = timestamp_now()
+
+
+# ---------------------------------------------------------------- rental platform (notifications, scheduling, records)
+# In-app notification (replaces chat messages as the way to tell people what happened).
+class Notification(Base):
+    __tablename__ = "notifications"
+    __table_args__ = (
+        Index("notifications_user_created_idx", "user_id", "created_at"),
+        Index("notifications_dedupe_unique", "user_id", "dedupe_key", unique=True, postgresql_where=text("dedupe_key IS NOT NULL")),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = user_fk("user_id")
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    body: Mapped[str | None] = mapped_column(String(500))
+    link: Mapped[str | None] = mapped_column(String(200))  # the app screen to open
+    dedupe_key: Mapped[str | None] = mapped_column(String(120))
+    read_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[dt.datetime] = timestamp_now()
+
+
+# One line of the rental history that both the student and the owner can see ("Viewing confirmed").
+class ActivityEvent(Base):
+    __tablename__ = "activity_events"
+    __table_args__ = (
+        Index("activity_student_idx", "student_id", "created_at"),
+        Index("activity_owner_idx", "owner_id", "created_at"),
+        Index("activity_subject_idx", "subject_type", "subject_id"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    listing_id: Mapped[uuid.UUID | None] = listing_fk("listing_id", ondelete="CASCADE", nullable=True)
+    student_id: Mapped[uuid.UUID] = user_fk("student_id")
+    owner_id: Mapped[uuid.UUID] = user_fk("owner_id")
+    subject_type: Mapped[str] = mapped_column(String(24), nullable=False)  # viewing / application / offer / agreement / payment
+    subject_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    text: Mapped[str] = mapped_column(String(300), nullable=False)
+    created_at: Mapped[dt.datetime] = timestamp_now()
+
+
+# Documents that only the right people may read (ID photos for verification, maintenance photos).
+class PrivateDocument(Base):
+    __tablename__ = "private_documents"
+    __table_args__ = (Index("private_documents_owner_idx", "owner_id"),)
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    owner_id: Mapped[uuid.UUID] = user_fk("owner_id")
+    purpose: Mapped[str] = mapped_column(String(24), nullable=False)  # verification / maintenance
+    content_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    size_bytes: Mapped[int] = mapped_column(Integer, nullable=False)
+    data: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    created_at: Mapped[dt.datetime] = timestamp_now()
+
+
+# Weekly rules. Owners: when they can show a home ("available"). Students: classes/busy times ("busy")
+# and, optionally, times they prefer ("available"). Times are local wall-clock times in Asia/Baghdad.
+class AvailabilityRule(Base):
+    __tablename__ = "availability_rules"
+    __table_args__ = (
+        CheckConstraint("kind IN ('available','busy')", name="availability_kind_check"),
+        CheckConstraint("weekday BETWEEN 0 AND 6", name="availability_weekday_check"),
+        CheckConstraint("start_time < end_time", name="availability_time_check"),
+        Index("availability_rules_user_idx", "user_id"),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = user_fk("user_id")
+    listing_id: Mapped[uuid.UUID | None] = listing_fk("listing_id", ondelete="CASCADE", nullable=True)  # null = all my homes
+    kind: Mapped[str] = mapped_column(String(10), nullable=False, server_default=text("'available'"))
+    weekday: Mapped[int] = mapped_column(SmallInteger, nullable=False)  # 0 = Monday ... 6 = Sunday
+    start_time: Mapped[dt.time] = mapped_column(Time, nullable=False)
+    end_time: Mapped[dt.time] = mapped_column(Time, nullable=False)
+    label: Mapped[str | None] = mapped_column(String(80))  # e.g. "Algorithms class"
+
+
+# A single date that is blocked (whole day, or only between two times).
+class AvailabilityException(Base):
+    __tablename__ = "availability_exceptions"
+    __table_args__ = (Index("availability_exceptions_user_idx", "user_id", "day"),)
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    user_id: Mapped[uuid.UUID] = user_fk("user_id")
+    day: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    start_time: Mapped[dt.time | None] = mapped_column(Time)  # null = the whole day
+    end_time: Mapped[dt.time | None] = mapped_column(Time)
+    note: Mapped[str | None] = mapped_column(String(120))
+
+
+# How an owner runs viewings: slot length, buffer between visits, auto-confirm or approve each request.
+class ViewingSettings(Base):
+    __tablename__ = "viewing_settings"
+    __table_args__ = (
+        CheckConstraint("slot_minutes BETWEEN 15 AND 180", name="viewing_settings_slot_check"),
+        CheckConstraint("buffer_minutes BETWEEN 0 AND 120", name="viewing_settings_buffer_check"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    slot_minutes: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("30"))
+    buffer_minutes: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    auto_confirm: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    min_notice_hours: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("2"))
+    horizon_days: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("21"))
+
+
+# One person acknowledging one version of an agreement (kept as the permanent record).
+class AgreementAcknowledgment(Base):
+    __tablename__ = "agreement_acknowledgments"
+    __table_args__ = (Index("agreement_ack_unique", "contract_id", "user_id", "version", unique=True),)
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    contract_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("contracts.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = user_fk("user_id")
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    terms_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    acknowledged_at: Mapped[dt.datetime] = timestamp_now()
+
+
+# A task of the move-in checklist of a confirmed rental.
+class MoveInItem(Base):
+    __tablename__ = "movein_items"
+    __table_args__ = (
+        CheckConstraint("responsible IN ('student','owner','either')", name="movein_responsible_check"),
+        Index("movein_contract_key_unique", "contract_id", "key", unique=True),
+    )
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    contract_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("contracts.id", ondelete="CASCADE"), nullable=False
+    )
+    key: Mapped[str] = mapped_column(String(32), nullable=False)
+    label: Mapped[str] = mapped_column(String(120), nullable=False)
+    responsible: Mapped[str] = mapped_column(String(10), nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    done_at: Mapped[dt.datetime | None] = mapped_column(DateTime(timezone=True))
+    done_by: Mapped[uuid.UUID | None] = user_fk("done_by", ondelete="SET NULL", nullable=True)
+
+
+# A student's PRIVATE inspection checklist and notes for one property.
+class ViewingChecklist(Base):
+    __tablename__ = "viewing_checklists"
+    __table_args__ = (Index("viewing_checklists_unique", "student_id", "listing_id", unique=True),)
+
+    id: Mapped[uuid.UUID] = uuid_pk()
+    student_id: Mapped[uuid.UUID] = user_fk("student_id")
+    listing_id: Mapped[uuid.UUID] = listing_fk("listing_id", ondelete="CASCADE", nullable=False)
+    checked: Mapped[list[str]] = mapped_column(ARRAY(Text), nullable=False, server_default=EMPTY_TEXT_ARRAY)
+    notes: Mapped[str | None] = mapped_column(Text)
     updated_at: Mapped[dt.datetime] = timestamp_now()

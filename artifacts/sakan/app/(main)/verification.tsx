@@ -12,6 +12,7 @@ import { PrimaryButton } from '@/components/PrimaryButton';
 import { useAuth } from '@/contexts/AuthContext';
 import { useColors } from '@/hooks/useColors';
 import { getErrorMessage } from '@/utils/errors';
+import { AuthImage } from '@/components/AuthImage';
 import { pickAndUploadImage } from '@/utils/uploadImage';
 
 /**
@@ -37,7 +38,7 @@ function VerificationScreen() {
     setError(null);
     setUploading(true);
     try {
-      const url = await pickAndUploadImage();
+      const url = await pickAndUploadImage('verification');
       if (url) setDocumentUrl(url);
     } catch (err) {
       setError(getErrorMessage(err, t('common.somethingWentWrong')));
@@ -80,7 +81,7 @@ function VerificationScreen() {
           ) : null}
           {!pending ? (
             <>
-              {documentUrl ? <Image source={{ uri: resolveApiUrl(documentUrl) }} style={styles.preview} contentFit="cover" /> : null}
+              {documentUrl ? <AuthImage url={documentUrl} style={styles.preview} /> : null}
               <PrimaryButton testID="pick-document" title={documentUrl ? t('verify.change') : t('verify.pick')} icon="image" loading={uploading} onPress={() => void pick()} />
               <FormField testID="verify-note" label={t('verify.note')} value={note} onChangeText={setNote} maxLength={500} />
               <PrimaryButton testID="send-verification" title={t('verify.send')} icon="shield" disabled={!documentUrl} loading={send.isPending} onPress={() => void submit()} />

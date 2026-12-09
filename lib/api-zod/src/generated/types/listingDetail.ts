@@ -5,22 +5,53 @@
  * Sakan student housing API
  * OpenAPI spec version: 0.1.0
  */
+import type { ListingDetailCurrency } from './listingDetailCurrency';
+import type { ListingDetailElectricity } from './listingDetailElectricity';
+import type { ListingDetailFurnished } from './listingDetailFurnished';
+import type { ListingDetailGenderPreference } from './listingDetailGenderPreference';
+import type { ListingDetailStatus } from './listingDetailStatus';
+import type { ListingDetailType } from './listingDetailType';
+import type { ListingDetailWater } from './listingDetailWater';
+import type { ListingLocation } from './listingLocation';
 import type { ListingOwner } from './listingOwner';
 import type { ListingPhoto } from './listingPhoto';
-import type { ListingSummary } from './listingSummary';
+import type { NeighborhoodRef } from './neighborhoodRef';
 
-export type ListingDetail = ListingSummary & ({
+export interface ListingDetail {
+  id: string;
+  type: ListingDetailType;
+  title: string;
+  rentAmount: number;
+  currency: ListingDetailCurrency;
+  bedrooms: number;
+  bathrooms: number;
+  furnished: ListingDetailFurnished;
+  maxOccupants: number;
+  genderPreference: ListingDetailGenderPreference;
+  neighborhood: NeighborhoodRef;
+  coverPhotoUrl: string | null;
+  distanceKm: number | null;
+  location: ListingLocation;
+  availableFrom: Date;
+  status: ListingDetailStatus;
+  lastConfirmedAt: string;
+  createdAt: string;
   description: string;
   billsIncluded: string[];
-  /** @nullable */
   deposit: number | null;
-  /** @nullable */
   floor: number | null;
   amenities: string[];
   addressText: string;
   showExactLocation: boolean;
+  minRentalMonths: number | null;
+  estimatedUtilities: number | null;
+  rules: string | null;
+  electricity: ListingDetailElectricity;
+  water: ListingDetailWater;
+  internetAvailable: boolean | null;
+  ownerVerified: boolean;
   photos: ListingPhoto[];
   owner: ListingOwner;
   viewCount: number;
   isMine: boolean;
-});
+}

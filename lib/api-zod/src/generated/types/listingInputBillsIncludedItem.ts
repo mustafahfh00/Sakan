@@ -6,10 +6,10 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type Bill = typeof Bill[keyof typeof Bill];
+export type ListingInputBillsIncludedItem = typeof ListingInputBillsIncludedItem[keyof typeof ListingInputBillsIncludedItem];
 
 
-export const Bill = {
+export const ListingInputBillsIncludedItem = {
   water: 'water',
   electricity: 'electricity',
   generator: 'generator',

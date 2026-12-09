@@ -3,6 +3,7 @@
  *
  *   [logo] sakan / screen title                 [💬 2]  [☰]
  *
+ *   🔔 Notifications → the in-app notification list (new requests, offers, confirmations...).
  *   💬 Messages shortcut → the conversations screen. Shows the unread count from the existing
  *      GET /api/me/unread-count (signed in only). Guests get a friendly "create an account" sheet.
  *   ☰ Menu → everything else (components/AppMenu.tsx). Opening it keeps the current screen as it is.
@@ -15,6 +16,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { AppMenu } from '@/components/AppMenu';
 import { useAuthPrompt } from '@/components/AuthGate';
 import { useColors } from '@/hooks/useColors';
+import { useNotificationCount } from '@/hooks/useNotificationCount';
 import { useUnreadCount } from '@/hooks/useUnreadCount';
 
 /** `title` = the screen name; without it the Sakan brand is shown (Home). */
@@ -23,6 +25,7 @@ export function AppHeader({ title }: { title?: string }) {
   const colors = useColors();
   const auth = useAuthPrompt();
   const unread = useUnreadCount();
+  const alerts = useNotificationCount();
   const [menuOpen, setMenuOpen] = useState(false);
   const badge = unread > 99 ? '99+' : String(unread);
 
@@ -34,6 +37,21 @@ export function AppHeader({ title }: { title?: string }) {
           {title ?? 'sakan'}
         </Text>
       </View>
+      <Pressable
+        testID="header-notifications"
+        accessibilityRole="button"
+        accessibilityLabel={alerts ? t('plat.bellUnread', { count: alerts }) : t('plat.bell')}
+        onPress={() => auth.require(t('gate.reason.account'), () => router.push('/notifications'))}
+        hitSlop={6}
+        style={[styles.iconButton, { backgroundColor: colors.card, borderColor: colors.border }]}
+      >
+        <Feather name="bell" size={19} color={colors.primary} />
+        {alerts > 0 ? (
+          <View testID="header-alerts" style={[styles.badge, { backgroundColor: colors.destructive, borderColor: colors.background }]}>
+            <Text style={styles.badgeText}>{alerts > 99 ? '99+' : String(alerts)}</Text>
+          </View>
+        ) : null}
+      </Pressable>
       <Pressable
         testID="header-messages"
         accessibilityRole="button"

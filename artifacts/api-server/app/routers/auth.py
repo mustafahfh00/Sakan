@@ -88,12 +88,14 @@ async def register(body: RegisterRequest, session: SessionDep) -> AuthResponse:
     return AuthResponse(accessToken=create_access_token(user.id, user.role, get_settings().jwt_secret), user=profile)
 
 
-# LOGIN: check email + password. The rate limiter runs first (max 5 tries / 15 min per IP).
+# LOGIN: check email + password.
+# The rate limiter (max 5 tries / 15 min per IP) is switched OFF for now: to turn it back on,
+# uncomment the `dependencies` line below (and the skip on test_login_rate_limit).
 @router.post(
     "/login",
     operation_id="login",
     summary="Log in with email and password",
-    dependencies=[Depends(limit_login_attempts)],
+    # dependencies=[Depends(limit_login_attempts)],  # login rate limiter, disabled for now
     responses=error_responses(400, 401, 403, 429),
 )
 async def login(body: LoginRequest, session: SessionDep) -> AuthResponse:

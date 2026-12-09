@@ -2,12 +2,18 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Feather } from '@expo/vector-icons';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   getGetContractPaymentsQueryKey,
   getGetContractQueryKey,
+  getGetMoveInChecklistQueryKey,
   useCancelContract,
   useConfirmPayment,
+  useCreatePayment,
+  useGetMoveInChecklist,
+  useReviseContract,
+  useToggleMoveInItem,
   useCreateMaintenanceRequest,
   useCreateReview,
   useEndContract,
@@ -20,6 +26,10 @@ import {
   type PaymentReportMethod,
 } from '@workspace/api-client-react';
 import { RequireAuth } from '@/components/AuthGate';
+import { Action, Card, Hint, useRun } from '@/components/RentalUI';
+import { router } from 'expo-router';
+import { addDays, dateTimeLabel, todayKey } from '@/utils/baghdad';
+import { downloadProtectedFile } from '@/utils/downloadFile';
 import { ChipSelect } from '@/components/ChipSelect';
 import { FormField } from '@/components/FormField';
 import { PrimaryButton } from '@/components/PrimaryButton';
@@ -31,6 +41,7 @@ import { formatRent } from '@/utils/listings';
 import { pickAndUploadImage } from '@/utils/uploadImage';
 import { formatDate, formatDateTime, invalidateRentalQueries } from '@/utils/rentals';
 import { StatusPill } from '@/components/StatusPill';
+import { AuthImage } from '@/components/AuthImage';
 
 /**
  * ONE CONTRACT (/contracts/<id>): the agreement text, who has signed, the payment schedule and the review.
@@ -61,6 +72,15 @@ function ContractView({ contract }: { contract: Contract }) {
   const sign = useSignContract();
   const cancel = useCancelContract();
   const end = useEndContract();
+  const { token } = useAuth();
+  const downloadPdf = async () => {
+    try {
+      const saved = await downloadProtectedFile(`/api/contracts/${contract.id}/pdf`, token ?? '', `${contract.referenceNo ?? 'rental-record'}.pdf`);
+      if (!saved) notify(t('plat.agreement.pdfWebOnly'));
+    } catch (err) {
+      notify(getErrorMessage(err, t('common.somethingWentWrong')));
+    }
+  };
   const iSigned = isOwner ? contract.ownerSignedAt : contract.studentSignedAt;
   const showPayments = contract.status === 'active' || contract.status === 'ended';
 
@@ -79,6 +99,10 @@ function ContractView({ contract }: { contract: Contract }) {
         <Text style={[styles.h1, { color: colors.foreground }]}>{t('rental.contract.title')}</Text>
         <StatusPill status={contract.status} />
       </View>
+      <Text testID="agreement-ref" style={[styles.hint, { color: colors.mutedForeground }]}>
+        {t('plat.agreement.ref', { ref: contract.referenceNo ?? '—', version: contract.version })}
+      </Text>
+      <Text style={[styles.hint, { color: colors.mutedForeground }]}>{t(`plat.agreement.meaning.${contract.status}`)}</Text>
 
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Fact label={t('rental.contract.owner')} value={contract.owner.fullName} />
@@ -86,6 +110,11 @@ function ContractView({ contract }: { contract: Contract }) {
         <Fact label={t('rental.contract.rent')} value={t('rental.contract.perMonth', { amount: formatRent(contract.rentAmount, contract.currency) })} />
         <Fact label={t('rental.contract.deposit')} value={formatRent(contract.depositAmount, contract.currency)} />
         <Fact label={t('rental.contract.period')} value={`${formatDate(contract.startDate)} → ${formatDate(contract.endDate)}`} />
+        <Fact label={t('plat.agreement.people')} value={String(contract.occupants)} />
+      </View>
+      <View style={styles.linkRow}>
+        <Action testID="open-application" tone="plain" label={t('plat.agreement.viewApplication')} onPress={() => router.push(`/applications/${contract.applicationId}`)} />
+        <Action testID="download-pdf" tone="plain" label={t('plat.agreement.pdf')} onPress={() => void downloadPdf()} />
       </View>
 
       <Text style={[styles.h2, { color: colors.foreground }]}>{t('rental.contract.terms')}</Text>
@@ -93,11 +122,15 @@ function ContractView({ contract }: { contract: Contract }) {
         <Text testID="contract-terms" selectable style={[styles.terms, { color: colors.cardForeground }]}>{contract.terms}</Text>
       </View>
 
-      <Text style={[styles.h2, { color: colors.foreground }]}>{t('rental.contract.signatures')}</Text>
+      <Text style={[styles.h2, { color: colors.foreground }]}>{t('plat.agreement.acks', { version: contract.version })}</Text>
       <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
         <Signature label={t('rental.contract.owner')} name={contract.ownerSignature} at={contract.ownerSignedAt} />
         <Signature label={t('rental.contract.student')} name={contract.studentSignature} at={contract.studentSignedAt} />
+        <Text style={[styles.hint, { color: colors.mutedForeground }]}>{t('plat.agreement.notLegal')}</Text>
       </View>
+      {contract.acknowledgments.length > contract.acknowledgments.filter((a) => a.version === contract.version).length ? (
+        <Hint text={t('plat.agreement.earlier', { count: contract.acknowledgments.filter((a) => a.version !== contract.version).length })} />
+      ) : null}
 
       {contract.status === 'pending_signature' ? (
         <View style={{ gap: 12 }}>
@@ -111,10 +144,11 @@ function ContractView({ contract }: { contract: Contract }) {
                 icon="edit-3"
                 loading={sign.isPending}
                 disabled={name.trim().length < 2}
-                onPress={() => void run(() => sign.mutateAsync({ contractId: contract.id, data: { signatureName: name.trim() } }))}
+                onPress={() => void run(() => sign.mutateAsync({ contractId: contract.id, data: { signatureName: name.trim(), version: contract.version } }))}
               />
             </>
           ) : null}
+          {isOwner ? <ReviseForm contract={contract} /> : null}
           <PrimaryButton
             testID="cancel-contract"
             title={t('rental.contract.cancel')}
@@ -130,6 +164,7 @@ function ContractView({ contract }: { contract: Contract }) {
         </View>
       ) : null}
 
+      {contract.status === 'active' ? <MoveIn contract={contract} /> : null}
       {showPayments ? <Payments contract={contract} isOwner={isOwner} /> : null}
       {!isOwner && contract.status === 'active' ? <IssueForm contract={contract} /> : null}
       {showPayments ? <ReviewBox contract={contract} isOwner={isOwner} /> : null}
@@ -163,6 +198,8 @@ function Payments({ contract, isOwner }: { contract: Contract; isOwner: boolean 
       <Text style={[styles.h2, { color: colors.foreground }]}>{t('rental.contract.payments')}</Text>
       {payments.isLoading ? <ActivityIndicator color={colors.primary} /> : null}
       {payments.data?.map((payment) => <PaymentRow key={payment.id} payment={payment} isOwner={isOwner} />)}
+      <Hint text={t('plat.pay.notProcessed')} />
+      {isOwner && contract.status === 'active' ? <AddPayment contract={contract} /> : null}
     </>
   );
 }
@@ -195,6 +232,7 @@ function PaymentRow({ payment, isOwner }: { payment: Payment; isOwner: boolean }
       <Text style={[styles.value, { color: colors.cardForeground }]}>
         {formatRent(payment.amount, payment.currency)} · {formatDate(payment.dueDate)}
       </Text>
+      {payment.status === 'reported' ? <Text style={[styles.hint, { color: colors.mutedForeground }]}>{t('plat.pay.reportedByStudent')}</Text> : null}
       {payment.status === 'paid' ? (
         <Text style={[styles.hint, { color: colors.mutedForeground }]}>
           {t('rental.contract.receipt', { no: payment.receiptNo })} · {payment.paidAt ? formatDateTime(payment.paidAt) : ''}
@@ -256,7 +294,7 @@ function IssueForm({ contract }: { contract: Contract }) {
       <ChipSelect options={(['plumbing', 'electric', 'appliance', 'internet', 'other'] as const).map((value) => ({ value, label: t(`issue.category.${value}`) }))} value={category} onChange={(value) => value && setCategory(value)} />
       <FormField testID="issue-title" label={t('issue.title')} value={title} onChangeText={setTitle} maxLength={120} />
       <FormField testID="issue-description" label={t('issue.description')} value={description} onChangeText={setDescription} multiline maxLength={1000} />
-      <PrimaryButton title={photo ? t('issue.photoAdded') : t('issue.photo')} icon="camera" onPress={() => void pickAndUploadImage().then((url) => url && setPhoto(url)).catch((err) => notify(getErrorMessage(err, t('common.somethingWentWrong'))))} />
+      <PrimaryButton title={photo ? t('issue.photoAdded') : t('issue.photo')} icon="camera" onPress={() => void pickAndUploadImage('maintenance').then((url) => url && setPhoto(url)).catch((err) => notify(getErrorMessage(err, t('common.somethingWentWrong'))))} />
       <PrimaryButton testID="send-issue" title={t('issue.send')} icon="send" disabled={title.trim().length < 3} loading={create.isPending} onPress={() => void send()} />
     </View>
   );
@@ -295,6 +333,103 @@ function ReviewBox({ contract, isOwner }: { contract: Contract; isOwner: boolean
   );
 }
 
+// Owner: change the terms BEFORE both sides acknowledged. This creates a new version and everybody acknowledges again.
+function ReviseForm({ contract }: { contract: Contract }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [rent, setRent] = useState(String(contract.rentAmount));
+  const [deposit, setDeposit] = useState(String(contract.depositAmount));
+  const [rules, setRules] = useState('');
+  const revise = useReviseContract();
+  const run = useRun();
+  if (!open) return <PrimaryButton testID="open-revise" title={t('plat.agreement.revise')} icon="edit-2" onPress={() => setOpen(true)} />;
+  return (
+    <Card>
+      <Hint text={t('plat.agreement.reviseHint')} />
+      <FormField testID="revise-rent" label={t('plat.offer.rent')} value={rent} onChangeText={setRent} keyboardType="number-pad" maxLength={12} />
+      <FormField testID="revise-deposit" label={t('plat.offer.deposit')} value={deposit} onChangeText={setDeposit} keyboardType="number-pad" maxLength={12} />
+      <FormField testID="revise-rules" label={t('plat.offer.rules')} value={rules} onChangeText={setRules} multiline maxLength={2000} />
+      <PrimaryButton
+        testID="send-revise"
+        title={t('plat.agreement.reviseSend')}
+        icon="check"
+        loading={revise.isPending}
+        onPress={() =>
+          void run(() =>
+            revise.mutateAsync({
+              contractId: contract.id,
+              data: { rentAmount: Number(rent) || undefined, depositAmount: Number(deposit), ...(rules.trim() ? { rules: rules.trim() } : {}) },
+            }),
+          ).then((ok) => ok && setOpen(false))
+        }
+      />
+    </Card>
+  );
+}
+
+// Move-in tasks of a confirmed rental. Each task belongs to one side (or either).
+function MoveIn({ contract }: { contract: Contract }) {
+  const { t } = useTranslation();
+  const colors = useColors();
+  const { user } = useAuth();
+  const items = useGetMoveInChecklist(contract.id, { query: { queryKey: getGetMoveInChecklistQueryKey(contract.id) } });
+  const toggle = useToggleMoveInItem();
+  const run = useRun();
+  const mine = user?.id === contract.owner.id ? 'owner' : 'student';
+  return (
+    <>
+      <Text style={[styles.h2, { color: colors.foreground }]}>{t('plat.movein.title')}</Text>
+      {items.data?.map((item) => {
+        const allowed = item.key !== 'terms' && (item.responsible === 'either' || item.responsible === mine);
+        return (
+          <Pressable
+            key={item.id}
+            testID={`movein-${item.key}`}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: item.done, disabled: !allowed }}
+            disabled={!allowed}
+            onPress={() => void run(() => toggle.mutateAsync({ itemId: item.id }))}
+            style={[styles.card, styles.checkRow, { backgroundColor: colors.card, borderColor: colors.border, opacity: allowed || item.done ? 1 : 0.7 }]}
+          >
+            <Feather name={item.done ? 'check-square' : 'square'} size={20} color={item.done ? '#2F7D5B' : colors.mutedForeground} />
+            <View style={{ flex: 1 }}>
+              <Text style={[styles.value, { color: colors.cardForeground }]}>{item.label}</Text>
+              <Text style={[styles.hint, { color: colors.mutedForeground }]}>
+                {item.done ? (item.doneByName ? t('plat.movein.doneBy', { name: item.doneByName }) : t('plat.movein.doneAuto')) : t(`plat.movein.who.${item.responsible}`)}
+              </Text>
+            </View>
+          </Pressable>
+        );
+      })}
+    </>
+  );
+}
+
+// Owner: add a one-off charge (repair, late fee...) to the schedule.
+function AddPayment({ contract }: { contract: Contract }) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const [label, setLabel] = useState('');
+  const [amount, setAmount] = useState('');
+  const create = useCreatePayment();
+  const run = useRun();
+  if (!open) return <PrimaryButton testID="add-payment" title={t('plat.pay.add')} icon="plus" onPress={() => setOpen(true)} />;
+  return (
+    <Card>
+      <FormField testID="payment-label" label={t('plat.pay.label')} value={label} onChangeText={setLabel} maxLength={80} />
+      <FormField testID="payment-amount" label={t('plat.pay.amount', { currency: contract.currency })} value={amount} onChangeText={setAmount} keyboardType="number-pad" maxLength={12} />
+      <PrimaryButton
+        testID="save-payment"
+        title={t('plat.pay.save')}
+        icon="check"
+        disabled={!label.trim() || !/^\d+$/.test(amount)}
+        loading={create.isPending}
+        onPress={() => void run(() => create.mutateAsync({ contractId: contract.id, data: { kind: 'other', label: label.trim(), amount: Number(amount), dueDate: addDays(todayKey(), 7) } })).then((ok) => { if (ok) { setOpen(false); setLabel(''); setAmount(''); } })}
+      />
+    </Card>
+  );
+}
+
 function Fact({ label, value }: { label: string; value: string }) {
   const colors = useColors();
   return (
@@ -328,6 +463,8 @@ const styles = StyleSheet.create({
   title: { flex: 1, fontFamily: 'Inter_700Bold', fontSize: 14 },
   value: { fontFamily: 'Inter_600SemiBold', fontSize: 13 },
   hint: { fontFamily: 'Inter_500Medium', fontSize: 12, lineHeight: 17 },
+  linkRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  checkRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 });
 
 export default function ContractScreenGate() {

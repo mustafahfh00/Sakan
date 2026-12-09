@@ -9,6 +9,5 @@ import type { ViewingRespondAction } from './viewingRespondAction';
 
 export interface ViewingRespond {
   action: ViewingRespondAction;
-  scheduledAt?: Date | null;
   note?: string | null;
 }

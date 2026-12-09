@@ -5,8 +5,10 @@
  * Sakan student housing API
  * OpenAPI spec version: 0.1.0
  */
+import type { ActivityItem } from './activityItem';
 import type { ApplicationStatus } from './applicationStatus';
 import type { ListingRef } from './listingRef';
+import type { Offer } from './offer';
 import type { UserRef } from './userRef';
 
 export interface Application {
@@ -17,8 +19,16 @@ export interface Application {
   moveInDate: Date;
   leaseMonths: number;
   occupants: number;
+  budgetMonthly: number | null;
+  livingWithRoommates: boolean;
+  requirements: string | null;
   message: string | null;
+  clarificationNote: string | null;
+  clarificationReply: string | null;
   status: ApplicationStatus;
+  expiresAt: string;
   contractId: string | null;
+  offers: Offer[];
+  history: ActivityItem[];
   createdAt: string;
 }

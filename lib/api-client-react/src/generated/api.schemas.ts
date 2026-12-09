@@ -231,8 +231,87 @@ export const Amenity = {
   internet: 'internet',
 } as const;
 
+export type ListingInputType = typeof ListingInputType[keyof typeof ListingInputType];
+
+
+export const ListingInputType = {
+  apartment: 'apartment',
+  private_room: 'private_room',
+  shared_room: 'shared_room',
+} as const;
+
+export type ListingInputCurrency = typeof ListingInputCurrency[keyof typeof ListingInputCurrency];
+
+
+export const ListingInputCurrency = {
+  IQD: 'IQD',
+  USD: 'USD',
+} as const;
+
+export type ListingInputBillsIncludedItem = typeof ListingInputBillsIncludedItem[keyof typeof ListingInputBillsIncludedItem];
+
+
+export const ListingInputBillsIncludedItem = {
+  water: 'water',
+  electricity: 'electricity',
+  generator: 'generator',
+  internet: 'internet',
+  gas: 'gas',
+} as const;
+
+export type ListingInputFurnished = typeof ListingInputFurnished[keyof typeof ListingInputFurnished];
+
+
+export const ListingInputFurnished = {
+  yes: 'yes',
+  no: 'no',
+  partial: 'partial',
+} as const;
+
+export type ListingInputGenderPreference = typeof ListingInputGenderPreference[keyof typeof ListingInputGenderPreference];
+
+
+export const ListingInputGenderPreference = {
+  male: 'male',
+  female: 'female',
+  any: 'any',
+} as const;
+
+export type ListingInputAmenitiesItem = typeof ListingInputAmenitiesItem[keyof typeof ListingInputAmenitiesItem];
+
+
+export const ListingInputAmenitiesItem = {
+  AC: 'AC',
+  heating: 'heating',
+  washing_machine: 'washing_machine',
+  kitchen: 'kitchen',
+  balcony: 'balcony',
+  parking: 'parking',
+  elevator: 'elevator',
+  security: 'security',
+  internet: 'internet',
+} as const;
+
+export type ListingInputElectricity = typeof ListingInputElectricity[keyof typeof ListingInputElectricity] | null;
+
+
+export const ListingInputElectricity = {
+  grid_24h: 'grid_24h',
+  grid_and_generator: 'grid_and_generator',
+  limited: 'limited',
+} as const;
+
+export type ListingInputWater = typeof ListingInputWater[keyof typeof ListingInputWater] | null;
+
+
+export const ListingInputWater = {
+  always: 'always',
+  scheduled: 'scheduled',
+  tank: 'tank',
+} as const;
+
 export interface ListingInput {
-  type: ListingType;
+  type: ListingInputType;
   /**
      * @minLength 5
      * @maxLength 160
@@ -248,14 +327,9 @@ export interface ListingInput {
      * @exclusiveMinimum 0
      */
   rentAmount: number;
-  currency?: Currency;
+  currency?: ListingInputCurrency;
   /** @maxItems 5 */
-  billsIncluded?: Bill[];
-  /**
-     * @minimum 0
-     * @maximum 100000000
-     * @nullable
-     */
+  billsIncluded?: ListingInputBillsIncludedItem[];
   deposit?: number | null;
   /**
      * @minimum 0
@@ -267,51 +341,76 @@ export interface ListingInput {
      * @maximum 10
      */
   bathrooms: number;
-  /**
-     * @minimum -3
-     * @maximum 60
-     * @nullable
-     */
   floor?: number | null;
-  furnished: Furnished;
+  furnished: ListingInputFurnished;
   /**
      * @minimum 1
      * @maximum 20
      */
   maxOccupants: number;
-  genderPreference?: GenderPreference;
-  /** @minimum 1 */
+  genderPreference?: ListingInputGenderPreference;
+  /** @exclusiveMinimum 0 */
   neighborhoodId: number;
   /**
      * @minLength 3
      * @maxLength 300
      */
   addressText: string;
-  /**
-     * @minimum 34.5
-     * @maximum 36.6
-     * @nullable
-     */
   lat?: number | null;
-  /**
-     * @minimum 44.5
-     * @maximum 46.4
-     * @nullable
-     */
   lng?: number | null;
   showExactLocation?: boolean;
   /** @maxItems 9 */
-  amenities?: Amenity[];
+  amenities?: ListingInputAmenitiesItem[];
   availableFrom: string;
   /**
-     * URLs from POST /photos, or https:// links
      * @maxItems 10
      * @items.maxLength 2048
      */
   photos?: string[];
+  minRentalMonths?: number | null;
+  estimatedUtilities?: number | null;
+  rules?: string | null;
+  electricity?: ListingInputElectricity;
+  water?: ListingInputWater;
+  internetAvailable?: boolean | null;
 }
 
-export type ListingUpdateStatus = typeof ListingUpdateStatus[keyof typeof ListingUpdateStatus];
+export type ListingUpdateType = typeof ListingUpdateType[keyof typeof ListingUpdateType] | null;
+
+
+export const ListingUpdateType = {
+  apartment: 'apartment',
+  private_room: 'private_room',
+  shared_room: 'shared_room',
+} as const;
+
+export type ListingUpdateCurrency = typeof ListingUpdateCurrency[keyof typeof ListingUpdateCurrency] | null;
+
+
+export const ListingUpdateCurrency = {
+  IQD: 'IQD',
+  USD: 'USD',
+} as const;
+
+export type ListingUpdateFurnished = typeof ListingUpdateFurnished[keyof typeof ListingUpdateFurnished] | null;
+
+
+export const ListingUpdateFurnished = {
+  yes: 'yes',
+  no: 'no',
+  partial: 'partial',
+} as const;
+
+export type ListingUpdateGenderPreference = typeof ListingUpdateGenderPreference[keyof typeof ListingUpdateGenderPreference] | null;
+
+
+export const ListingUpdateGenderPreference = {
+  male: 'male',
+  female: 'female',
+  any: 'any',
+} as const;
+
+export type ListingUpdateStatus = typeof ListingUpdateStatus[keyof typeof ListingUpdateStatus] | null;
 
 
 export const ListingUpdateStatus = {
@@ -320,87 +419,53 @@ export const ListingUpdateStatus = {
   hidden: 'hidden',
 } as const;
 
-/**
- * Send only the fields to change. Sending photos replaces all photos.
- */
+export type ListingUpdateElectricity = typeof ListingUpdateElectricity[keyof typeof ListingUpdateElectricity] | null;
+
+
+export const ListingUpdateElectricity = {
+  grid_24h: 'grid_24h',
+  grid_and_generator: 'grid_and_generator',
+  limited: 'limited',
+} as const;
+
+export type ListingUpdateWater = typeof ListingUpdateWater[keyof typeof ListingUpdateWater] | null;
+
+
+export const ListingUpdateWater = {
+  always: 'always',
+  scheduled: 'scheduled',
+  tank: 'tank',
+} as const;
+
 export interface ListingUpdate {
-  type?: ListingType;
-  /**
-     * @minLength 5
-     * @maxLength 160
-     */
-  title?: string;
-  /**
-     * @minLength 20
-     * @maxLength 3000
-     */
-  description?: string;
-  /**
-     * @maximum 100000000
-     * @exclusiveMinimum 0
-     */
-  rentAmount?: number;
-  currency?: Currency;
-  /** @maxItems 5 */
-  billsIncluded?: Bill[];
-  /**
-     * @minimum 0
-     * @maximum 100000000
-     * @nullable
-     */
+  type?: ListingUpdateType;
+  title?: string | null;
+  description?: string | null;
+  rentAmount?: number | null;
+  currency?: ListingUpdateCurrency;
+  billsIncluded?: ('water' | 'electricity' | 'generator' | 'internet' | 'gas')[] | null;
   deposit?: number | null;
-  /**
-     * @minimum 0
-     * @maximum 20
-     */
-  bedrooms?: number;
-  /**
-     * @minimum 0
-     * @maximum 10
-     */
-  bathrooms?: number;
-  /**
-     * @minimum -3
-     * @maximum 60
-     * @nullable
-     */
+  bedrooms?: number | null;
+  bathrooms?: number | null;
   floor?: number | null;
-  furnished?: Furnished;
-  /**
-     * @minimum 1
-     * @maximum 20
-     */
-  maxOccupants?: number;
-  genderPreference?: GenderPreference;
-  /** @minimum 1 */
-  neighborhoodId?: number;
-  /**
-     * @minLength 3
-     * @maxLength 300
-     */
-  addressText?: string;
-  /**
-     * @minimum 34.5
-     * @maximum 36.6
-     * @nullable
-     */
+  furnished?: ListingUpdateFurnished;
+  maxOccupants?: number | null;
+  genderPreference?: ListingUpdateGenderPreference;
+  neighborhoodId?: number | null;
+  addressText?: string | null;
   lat?: number | null;
-  /**
-     * @minimum 44.5
-     * @maximum 46.4
-     * @nullable
-     */
   lng?: number | null;
-  showExactLocation?: boolean;
-  /** @maxItems 9 */
-  amenities?: Amenity[];
-  availableFrom?: string;
-  /**
-     * @maxItems 10
-     * @items.maxLength 2048
-     */
-  photos?: string[];
+  showExactLocation?: boolean | null;
+  amenities?: ('AC' | 'heating' | 'washing_machine' | 'kitchen' | 'balcony' | 'parking' | 'elevator' | 'security' | 'internet')[] | null;
+  availableFrom?: string | null;
+  photos?: string[] | null;
   status?: ListingUpdateStatus;
+  minRentalMonths?: number | null;
+  estimatedUtilities?: number | null;
+  rules?: string | null;
+  electricity?: ListingUpdateElectricity;
+  water?: ListingUpdateWater;
+  internetAvailable?: boolean | null;
 }
 
 export interface ListingLocation {
@@ -461,21 +526,107 @@ export interface ListingPhoto {
   url: string;
 }
 
-export type ListingDetail = ListingSummary & ({
+export type ListingDetailType = typeof ListingDetailType[keyof typeof ListingDetailType];
+
+
+export const ListingDetailType = {
+  apartment: 'apartment',
+  private_room: 'private_room',
+  shared_room: 'shared_room',
+} as const;
+
+export type ListingDetailCurrency = typeof ListingDetailCurrency[keyof typeof ListingDetailCurrency];
+
+
+export const ListingDetailCurrency = {
+  IQD: 'IQD',
+  USD: 'USD',
+} as const;
+
+export type ListingDetailFurnished = typeof ListingDetailFurnished[keyof typeof ListingDetailFurnished];
+
+
+export const ListingDetailFurnished = {
+  yes: 'yes',
+  no: 'no',
+  partial: 'partial',
+} as const;
+
+export type ListingDetailGenderPreference = typeof ListingDetailGenderPreference[keyof typeof ListingDetailGenderPreference];
+
+
+export const ListingDetailGenderPreference = {
+  male: 'male',
+  female: 'female',
+  any: 'any',
+} as const;
+
+export type ListingDetailStatus = typeof ListingDetailStatus[keyof typeof ListingDetailStatus];
+
+
+export const ListingDetailStatus = {
+  active: 'active',
+  rented: 'rented',
+  hidden: 'hidden',
+  removed: 'removed',
+} as const;
+
+export type ListingDetailElectricity = typeof ListingDetailElectricity[keyof typeof ListingDetailElectricity] | null;
+
+
+export const ListingDetailElectricity = {
+  grid_24h: 'grid_24h',
+  grid_and_generator: 'grid_and_generator',
+  limited: 'limited',
+} as const;
+
+export type ListingDetailWater = typeof ListingDetailWater[keyof typeof ListingDetailWater] | null;
+
+
+export const ListingDetailWater = {
+  always: 'always',
+  scheduled: 'scheduled',
+  tank: 'tank',
+} as const;
+
+export interface ListingDetail {
+  id: string;
+  type: ListingDetailType;
+  title: string;
+  rentAmount: number;
+  currency: ListingDetailCurrency;
+  bedrooms: number;
+  bathrooms: number;
+  furnished: ListingDetailFurnished;
+  maxOccupants: number;
+  genderPreference: ListingDetailGenderPreference;
+  neighborhood: NeighborhoodRef;
+  coverPhotoUrl: string | null;
+  distanceKm: number | null;
+  location: ListingLocation;
+  availableFrom: string;
+  status: ListingDetailStatus;
+  lastConfirmedAt: string;
+  createdAt: string;
   description: string;
   billsIncluded: string[];
-  /** @nullable */
   deposit: number | null;
-  /** @nullable */
   floor: number | null;
   amenities: string[];
   addressText: string;
   showExactLocation: boolean;
+  minRentalMonths: number | null;
+  estimatedUtilities: number | null;
+  rules: string | null;
+  electricity: ListingDetailElectricity;
+  water: ListingDetailWater;
+  internetAvailable: boolean | null;
+  ownerVerified: boolean;
   photos: ListingPhoto[];
   owner: ListingOwner;
   viewCount: number;
   isMine: boolean;
-});
+}
 
 export interface ListingPage {
   items: ListingSummary[];
@@ -1008,6 +1159,7 @@ export type PaymentKind = typeof PaymentKind[keyof typeof PaymentKind];
 export const PaymentKind = {
   deposit: 'deposit',
   rent: 'rent',
+  other: 'other',
 } as const;
 
 export type PaymentCurrency = typeof PaymentCurrency[keyof typeof PaymentCurrency];
@@ -1068,9 +1220,11 @@ export type ViewingStatus = typeof ViewingStatus[keyof typeof ViewingStatus];
 export const ViewingStatus = {
   pending: 'pending',
   confirmed: 'confirmed',
+  reschedule_requested: 'reschedule_requested',
   declined: 'declined',
   cancelled: 'cancelled',
   completed: 'completed',
+  no_show: 'no_show',
 } as const;
 
 export interface Viewing {
@@ -1079,6 +1233,9 @@ export interface Viewing {
   student: UserRef;
   owner: UserRef;
   scheduledAt: string;
+  endsAt: string;
+  proposedAt: string | null;
+  proposedById: string | null;
   mode: ViewingMode;
   note: string | null;
   ownerNote: string | null;
@@ -1120,6 +1277,9 @@ export interface ApplicationCreate {
      * @maximum 10
      */
   occupants?: number;
+  budgetMonthly?: number | null;
+  livingWithRoommates?: boolean;
+  requirements?: string | null;
   message?: string | null;
 }
 
@@ -1129,6 +1289,14 @@ export type ContractCurrency = typeof ContractCurrency[keyof typeof ContractCurr
 export const ContractCurrency = {
   IQD: 'IQD',
   USD: 'USD',
+} as const;
+
+export type ContractPaymentFrequency = typeof ContractPaymentFrequency[keyof typeof ContractPaymentFrequency];
+
+
+export const ContractPaymentFrequency = {
+  monthly: 'monthly',
+  quarterly: 'quarterly',
 } as const;
 
 export type ContractStatus = typeof ContractStatus[keyof typeof ContractStatus];
@@ -1141,9 +1309,18 @@ export const ContractStatus = {
   ended: 'ended',
 } as const;
 
+export interface Acknowledgment {
+  userId: string;
+  version: number;
+  acknowledgedAt: string;
+}
+
 export interface Contract {
   id: string;
   applicationId: string;
+  offerId: string | null;
+  referenceNo: string | null;
+  version: number;
   listing: ListingRef;
   owner: UserRef;
   student: UserRef;
@@ -1154,12 +1331,15 @@ export interface Contract {
   endDate: string;
   leaseMonths: number;
   rentDueDay: number;
+  occupants: number;
+  paymentFrequency: ContractPaymentFrequency;
   terms: string;
   status: ContractStatus;
   ownerSignature: string | null;
   ownerSignedAt: string | null;
   studentSignature: string | null;
   studentSignedAt: string | null;
+  acknowledgments: Acknowledgment[];
   createdAt: string;
 }
 
@@ -1167,12 +1347,84 @@ export type ApplicationStatus = typeof ApplicationStatus[keyof typeof Applicatio
 
 
 export const ApplicationStatus = {
+  submitted: 'submitted',
+  under_review: 'under_review',
+  clarification_requested: 'clarification_requested',
+  offer_received: 'offer_received',
+  declined: 'declined',
+  withdrawn: 'withdrawn',
+  expired: 'expired',
+  converted: 'converted',
+} as const;
+
+export type OfferCurrency = typeof OfferCurrency[keyof typeof OfferCurrency];
+
+
+export const OfferCurrency = {
+  IQD: 'IQD',
+  USD: 'USD',
+} as const;
+
+export interface Charge {
+  label: string;
+  amount: number;
+}
+
+export type OfferPaymentFrequency = typeof OfferPaymentFrequency[keyof typeof OfferPaymentFrequency];
+
+
+export const OfferPaymentFrequency = {
+  monthly: 'monthly',
+  quarterly: 'quarterly',
+} as const;
+
+export type OfferStatus = typeof OfferStatus[keyof typeof OfferStatus];
+
+
+export const OfferStatus = {
   pending: 'pending',
   accepted: 'accepted',
-  rejected: 'rejected',
+  declined: 'declined',
+  expired: 'expired',
   withdrawn: 'withdrawn',
-  contracted: 'contracted',
+  superseded: 'superseded',
+  changes_requested: 'changes_requested',
 } as const;
+
+export interface Offer {
+  id: string;
+  applicationId: string;
+  version: number;
+  rentAmount: number;
+  currency: OfferCurrency;
+  depositAmount: number;
+  startDate: string;
+  endDate: string;
+  leaseMonths: number;
+  includedUtilities: string[];
+  additionalCharges: Charge[];
+  occupants: number;
+  paymentFrequency: OfferPaymentFrequency;
+  rentDueDay: number;
+  rules: string | null;
+  conditions: string | null;
+  expiresAt: string;
+  status: OfferStatus;
+  studentNote: string | null;
+  contractId: string | null;
+  createdAt: string;
+  respondedAt: string | null;
+}
+
+export interface ActivityItem {
+  id: string;
+  kind: string;
+  text: string;
+  subjectType: string;
+  subjectId: string;
+  listing: ListingRef | null;
+  createdAt: string;
+}
 
 export interface Application {
   id: string;
@@ -1182,9 +1434,17 @@ export interface Application {
   moveInDate: string;
   leaseMonths: number;
   occupants: number;
+  budgetMonthly: number | null;
+  livingWithRoommates: boolean;
+  requirements: string | null;
   message: string | null;
+  clarificationNote: string | null;
+  clarificationReply: string | null;
   status: ApplicationStatus;
+  expiresAt: string;
   contractId: string | null;
+  offers: Offer[];
+  history: ActivityItem[];
   createdAt: string;
 }
 
@@ -1228,12 +1488,10 @@ export type ViewingRespondAction = typeof ViewingRespondAction[keyof typeof View
 export const ViewingRespondAction = {
   confirm: 'confirm',
   decline: 'decline',
-  reschedule: 'reschedule',
 } as const;
 
 export interface ViewingRespond {
   action: ViewingRespondAction;
-  scheduledAt?: string | null;
   note?: string | null;
 }
 
@@ -1243,31 +1501,8 @@ export interface SignContract {
      * @maxLength 120
      */
   signatureName: string;
-}
-
-export type ApplicationDecisionAction = typeof ApplicationDecisionAction[keyof typeof ApplicationDecisionAction];
-
-
-export const ApplicationDecisionAction = {
-  accept: 'accept',
-  reject: 'reject',
-} as const;
-
-export interface ApplicationDecision {
-  action: ApplicationDecisionAction;
-}
-
-export interface ContractCreate {
-  applicationId: string;
-  startDate?: string | null;
-  leaseMonths?: number | null;
-  depositAmount?: number | null;
-  /**
-     * @minimum 1
-     * @maximum 28
-     */
-  rentDueDay?: number;
-  extraTerms?: string | null;
+  /** @minimum 1 */
+  version: number;
 }
 
 export type MaintenanceUpdateStatus = typeof MaintenanceUpdateStatus[keyof typeof MaintenanceUpdateStatus];
@@ -1328,7 +1563,7 @@ export interface TrustProfile {
 }
 
 export interface VerificationInput {
-  /** @pattern ^/api/photos/[0-9a-f-]{36}$ */
+  /** @pattern ^/api/documents/[0-9a-f-]{36}$ */
   documentUrl: string;
   note?: string | null;
 }
@@ -1415,6 +1650,357 @@ export interface MaintenanceRequest {
 export interface MyVerification {
   verified: boolean;
   request: Verification | null;
+}
+
+export interface ApplicationClarify {
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  reply: string;
+}
+
+export interface ViewingRescheduleRespond {
+  accept: boolean;
+}
+
+export type OfferCreateCurrency = typeof OfferCreateCurrency[keyof typeof OfferCreateCurrency];
+
+
+export const OfferCreateCurrency = {
+  IQD: 'IQD',
+  USD: 'USD',
+} as const;
+
+export type OfferCreatePaymentFrequency = typeof OfferCreatePaymentFrequency[keyof typeof OfferCreatePaymentFrequency];
+
+
+export const OfferCreatePaymentFrequency = {
+  monthly: 'monthly',
+  quarterly: 'quarterly',
+} as const;
+
+export interface ChargeIn {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  label: string;
+  /**
+     * @minimum 0
+     * @maximum 1000000000
+     */
+  amount: number;
+}
+
+export interface OfferCreate {
+  /**
+     * @minimum 1
+     * @maximum 1000000000
+     */
+  rentAmount: number;
+  currency: OfferCreateCurrency;
+  /**
+     * @minimum 0
+     * @maximum 1000000000
+     */
+  depositAmount?: number;
+  startDate: string;
+  /**
+     * @minimum 1
+     * @maximum 60
+     */
+  leaseMonths: number;
+  /** @maxItems 10 */
+  includedUtilities?: string[];
+  /** @maxItems 10 */
+  additionalCharges?: ChargeIn[];
+  /**
+     * @minimum 1
+     * @maximum 10
+     */
+  occupants?: number;
+  paymentFrequency?: OfferCreatePaymentFrequency;
+  /**
+     * @minimum 1
+     * @maximum 28
+     */
+  rentDueDay?: number;
+  rules?: string | null;
+  conditions?: string | null;
+  /**
+     * @minimum 1
+     * @maximum 30
+     */
+  validDays?: number;
+}
+
+export type AvailabilityRuleKind = typeof AvailabilityRuleKind[keyof typeof AvailabilityRuleKind];
+
+
+export const AvailabilityRuleKind = {
+  available: 'available',
+  busy: 'busy',
+} as const;
+
+export interface AvailabilityRule {
+  id: string;
+  kind: AvailabilityRuleKind;
+  weekday: number;
+  startTime: string;
+  endTime: string;
+  listingId: string | null;
+  label: string | null;
+}
+
+export interface AvailabilityException {
+  id: string;
+  day: string;
+  startTime: string | null;
+  endTime: string | null;
+  note: string | null;
+}
+
+export interface ViewingSettings {
+  slotMinutes: number;
+  bufferMinutes: number;
+  autoConfirm: boolean;
+  minNoticeHours: number;
+  horizonDays: number;
+}
+
+export interface MyAvailability {
+  rules: AvailabilityRule[];
+  exceptions: AvailabilityException[];
+  settings: ViewingSettings;
+}
+
+export interface Notification {
+  id: string;
+  kind: string;
+  title: string;
+  body: string | null;
+  link: string | null;
+  read: boolean;
+  createdAt: string;
+}
+
+export interface NotificationList {
+  items: Notification[];
+  unreadCount: number;
+}
+
+export type AvailabilityRuleInKind = typeof AvailabilityRuleInKind[keyof typeof AvailabilityRuleInKind];
+
+
+export const AvailabilityRuleInKind = {
+  available: 'available',
+  busy: 'busy',
+} as const;
+
+export interface AvailabilityRuleIn {
+  kind?: AvailabilityRuleInKind;
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  weekday: number;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+  startTime: string;
+  /** @pattern ^([01]\d|2[0-3]):[0-5]\d$ */
+  endTime: string;
+  listingId?: string | null;
+  label?: string | null;
+}
+
+export interface ContractRevise {
+  rentAmount?: number | null;
+  depositAmount?: number | null;
+  startDate?: string | null;
+  leaseMonths?: number | null;
+  rules?: string | null;
+  conditions?: string | null;
+}
+
+export interface ViewingSettingsUpdate {
+  /**
+     * @minimum 15
+     * @maximum 180
+     */
+  slotMinutes: number;
+  /**
+     * @minimum 0
+     * @maximum 120
+     */
+  bufferMinutes?: number;
+  autoConfirm?: boolean;
+  /**
+     * @minimum 0
+     * @maximum 168
+     */
+  minNoticeHours?: number;
+  /**
+     * @minimum 1
+     * @maximum 60
+     */
+  horizonDays?: number;
+}
+
+export type OfferRespondAction = typeof OfferRespondAction[keyof typeof OfferRespondAction];
+
+
+export const OfferRespondAction = {
+  accept: 'accept',
+  decline: 'decline',
+  request_changes: 'request_changes',
+} as const;
+
+export interface OfferRespond {
+  action: OfferRespondAction;
+  note?: string | null;
+}
+
+export type MoveInItemResponsible = typeof MoveInItemResponsible[keyof typeof MoveInItemResponsible];
+
+
+export const MoveInItemResponsible = {
+  student: 'student',
+  owner: 'owner',
+  either: 'either',
+} as const;
+
+export interface MoveInItem {
+  id: string;
+  key: string;
+  label: string;
+  responsible: MoveInItemResponsible;
+  done: boolean;
+  doneAt: string | null;
+  doneByName: string | null;
+}
+
+export interface ViewingReschedule {
+  scheduledAt: string;
+  note?: string | null;
+}
+
+export type ApplicationReviewAction = typeof ApplicationReviewAction[keyof typeof ApplicationReviewAction];
+
+
+export const ApplicationReviewAction = {
+  under_review: 'under_review',
+  decline: 'decline',
+  request_clarification: 'request_clarification',
+} as const;
+
+export interface ApplicationReview {
+  action: ApplicationReviewAction;
+  note?: string | null;
+}
+
+export interface NextAction {
+  kind: string;
+  title: string;
+  subtitle: string | null;
+  link: string;
+}
+
+export interface DashboardCounts {
+  pendingViewingRequests: number;
+  upcomingViewings: number;
+  openApplications: number;
+  pendingOffers: number;
+  activeRentals: number;
+  savedProperties: number;
+  activeListings: number;
+  rentedListings: number;
+  unreadNotifications: number;
+}
+
+export interface AvailabilityExceptionCreate {
+  day: string;
+  startTime?: string | null;
+  endTime?: string | null;
+  note?: string | null;
+}
+
+export type PaymentCreateKind = typeof PaymentCreateKind[keyof typeof PaymentCreateKind];
+
+
+export const PaymentCreateKind = {
+  deposit: 'deposit',
+  rent: 'rent',
+  other: 'other',
+} as const;
+
+export interface PaymentCreate {
+  kind?: PaymentCreateKind;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  label: string;
+  /**
+     * @minimum 1
+     * @maximum 1000000000
+     */
+  amount: number;
+  dueDate: string;
+}
+
+export interface Slot {
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface SlotList {
+  slots: Slot[];
+  ownerHasAvailability: boolean;
+  studentScheduleUsed: boolean;
+  slotMinutes: number;
+  autoConfirm: boolean;
+  timezone: string;
+}
+
+export interface ViewingChecklist {
+  checked: string[];
+  notes: string | null;
+}
+
+export interface AvailabilityRulesReplace {
+  /** @maxItems 60 */
+  rules: AvailabilityRuleIn[];
+}
+
+export type DashboardRole = typeof DashboardRole[keyof typeof DashboardRole];
+
+
+export const DashboardRole = {
+  student: 'student',
+  owner: 'owner',
+  admin: 'admin',
+} as const;
+
+export interface PropertyRow {
+  listing: ListingRef;
+  occupiedPlaces: number;
+  capacity: number;
+  openApplications: number;
+  upcomingViewings: number;
+}
+
+export interface Dashboard {
+  role: DashboardRole;
+  counts: DashboardCounts;
+  nextActions: NextAction[];
+  upcomingViewings: Viewing[];
+  properties: PropertyRow[];
+}
+
+export interface ViewingChecklistUpdate {
+  /** @maxItems 20 */
+  checked: string[];
+  notes?: string | null;
 }
 
 export type MySituationParameter = Situation;
@@ -1794,10 +2380,68 @@ export type GetAdminReportsParams = {
 status?: ReportStatus;
 };
 
+export type GetApplicationsParams = {
+listingId?: string | null;
+status?: GetApplicationsStatus;
+};
+
+export type GetApplicationsStatus = typeof GetApplicationsStatus[keyof typeof GetApplicationsStatus] | null;
+
+
+export const GetApplicationsStatus = {
+  submitted: 'submitted',
+  under_review: 'under_review',
+  clarification_requested: 'clarification_requested',
+  offer_received: 'offer_received',
+  declined: 'declined',
+  withdrawn: 'withdrawn',
+  expired: 'expired',
+  converted: 'converted',
+} as const;
+
+export type GetNotificationsParams = {
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+};
+
+export type GetActivityParams = {
+/**
+ * @minimum 1
+ * @maximum 200
+ */
+limit?: number;
+};
+
+export type CompareListingsParams = {
+/**
+ * Comma-separated listing ids (2 or 3)
+ */
+ids: string;
+};
+
 export type GetAdminVerificationsParams = {
 /**
  * @pattern ^(pending|approved|rejected)$
  */
 status?: string;
+};
+
+export type UploadDocumentParams = {
+purpose: UploadDocumentPurpose;
+};
+
+export type UploadDocumentPurpose = typeof UploadDocumentPurpose[keyof typeof UploadDocumentPurpose];
+
+
+export const UploadDocumentPurpose = {
+  verification: 'verification',
+  maintenance: 'maintenance',
+} as const;
+
+export type UploadDocumentBody = {
+  file: Blob | File;
 };
 

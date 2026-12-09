@@ -12,4 +12,5 @@ export type PaymentKind = typeof PaymentKind[keyof typeof PaymentKind];
 export const PaymentKind = {
   deposit: 'deposit',
   rent: 'rent',
+  other: 'other',
 } as const;

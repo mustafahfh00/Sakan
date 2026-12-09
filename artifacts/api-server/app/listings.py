@@ -13,12 +13,12 @@ from dataclasses import dataclass, field
 import uuid
 from typing import Any
 
-from sqlalchemy import Float, Select, String, cast, func, null, or_, select, update
+from sqlalchemy import Float, Select, String, cast, exists, func, null, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
 from .errors import ApiError
-from .models import Listing, ListingPhoto, Neighborhood, RoommateProfile, University, UploadedPhoto, User
+from .models import Listing, ListingPhoto, Neighborhood, RoommateProfile, University, UploadedPhoto, User, Verification
 from .schemas import (
     UPLOADED_PHOTO_RE,
     ListingDetail,
@@ -60,6 +60,12 @@ COLUMNS = {
     "amenities": "amenities",
     "availableFrom": "available_from",
     "status": "status",
+    "minRentalMonths": "min_rental_months",
+    "estimatedUtilities": "estimated_utilities",
+    "rules": "rules",
+    "electricity": "electricity",
+    "water": "water",
+    "internetAvailable": "internet_available",
 }
 
 # A listing without its own pin is placed at its neighborhood's centre.
@@ -263,7 +269,7 @@ async def my_listings(session: AsyncSession, owner_id: uuid.UUID) -> list[Listin
 #  - GUESTS (viewer is None): active listings only, the owner's first name only, no phone,
 #    no exact pin — contacting an owner needs an account
 # and counts one more view (when another signed-in user opens it).
-async def detail(session: AsyncSession, listing_id: uuid.UUID, viewer) -> ListingDetail:  # type: ignore[no-untyped-def]
+async def detail(session: AsyncSession, listing_id: uuid.UUID, viewer, count_view: bool = True) -> ListingDetail:  # type: ignore[no-untyped-def]
     """Full listing as `viewer` (a row from profiles.active_user, or None for a guest) is allowed to see it."""
     guest = viewer is None
     distance = None
@@ -279,6 +285,7 @@ async def detail(session: AsyncSession, listing_id: uuid.UUID, viewer) -> Listin
                 User.phone.label("owner_phone"),
                 User.phone_visible.label("owner_phone_visible"),
                 User.is_banned.label("owner_banned"),
+                exists().where(Verification.user_id == User.id, Verification.status == "approved").label("owner_verified"),
             )
             .where(Listing.id == listing_id)
             # Re-read even if this session already loaded the listing before an UPDATE.
@@ -299,7 +306,7 @@ async def detail(session: AsyncSession, listing_id: uuid.UUID, viewer) -> Listin
 
     view_count = listing.view_count
     # Only signed-in visitors count as views, so the number can't be inflated anonymously.
-    if not is_mine and not guest:
+    if not is_mine and not guest and count_view:
         # Increment in SQL so simultaneous views aren't lost.
         await session.execute(
             update(Listing)
@@ -329,6 +336,13 @@ async def detail(session: AsyncSession, listing_id: uuid.UUID, viewer) -> Listin
             "floor": listing.floor,
             "amenities": listing.amenities,
             "addressText": listing.address_text,
+            "minRentalMonths": listing.min_rental_months,
+            "estimatedUtilities": listing.estimated_utilities,
+            "rules": listing.rules,
+            "electricity": listing.electricity,
+            "water": listing.water,
+            "internetAvailable": listing.internet_available,
+            "ownerVerified": bool(row.owner_verified),
             "showExactLocation": listing.show_exact_location,
             "location": location,
             "photos": [ListingPhotoOut(id=p.id, url=p.url) for p in photos],

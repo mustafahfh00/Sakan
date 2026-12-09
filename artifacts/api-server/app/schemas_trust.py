@@ -17,7 +17,7 @@ Note = Annotated[str, StringConstraints(strip_whitespace=True, max_length=500)]
 
 # ---------------------------------------------------------------- verification
 class VerificationInput(RequestModel):
-    documentUrl: Annotated[str, StringConstraints(pattern=r"^/api/photos/[0-9a-f-]{36}$")]  # an uploaded photo
+    documentUrl: Annotated[str, StringConstraints(pattern=r"^/api/documents/[0-9a-f-]{36}$")]  # an uploaded photo
     note: Note | None = None
 
 
@@ -60,7 +60,7 @@ class MaintenanceCreate(RequestModel):
     category: MaintenanceCategory = "other"
     title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=3, max_length=120)]
     description: Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)] | None = None
-    photoUrl: Annotated[str, StringConstraints(pattern=r"^/api/photos/[0-9a-f-]{36}$")] | None = None
+    photoUrl: Annotated[str, StringConstraints(pattern=r"^/api/documents/[0-9a-f-]{36}$")] | None = None
 
 
 class MaintenanceUpdate(RequestModel):

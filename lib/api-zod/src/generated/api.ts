@@ -280,10 +280,12 @@ export const createListingBodyDescriptionMax = 3000;
 export const createListingBodyRentAmountExclusiveMin = 0;
 export const createListingBodyRentAmountMax = 100000000;
 
+export const createListingBodyCurrencyDefault = `IQD`;
+export const createListingBodyBillsIncludedDefault = [];
 export const createListingBodyBillsIncludedMax = 5;
 
-export const createListingBodyDepositMin = 0;
-export const createListingBodyDepositMax = 100000000;
+export const createListingBodyDepositOneMin = 0;
+export const createListingBodyDepositOneMax = 100000000;
 
 export const createListingBodyBedroomsMin = 0;
 export const createListingBodyBedroomsMax = 20;
@@ -291,26 +293,38 @@ export const createListingBodyBedroomsMax = 20;
 export const createListingBodyBathroomsMin = 0;
 export const createListingBodyBathroomsMax = 10;
 
-export const createListingBodyFloorMin = -3;
-export const createListingBodyFloorMax = 60;
+export const createListingBodyFloorOneMin = -3;
+export const createListingBodyFloorOneMax = 60;
 
 export const createListingBodyMaxOccupantsMax = 20;
 
+export const createListingBodyGenderPreferenceDefault = `any`;
+export const createListingBodyNeighborhoodIdExclusiveMin = 0;
 
 export const createListingBodyAddressTextMin = 3;
 export const createListingBodyAddressTextMax = 300;
 
-export const createListingBodyLatMin = 34.5;
-export const createListingBodyLatMax = 36.6;
+export const createListingBodyLatOneMin = 34.5;
+export const createListingBodyLatOneMax = 36.6;
 
-export const createListingBodyLngMin = 44.5;
-export const createListingBodyLngMax = 46.4;
+export const createListingBodyLngOneMin = 44.5;
+export const createListingBodyLngOneMax = 46.4;
 
+export const createListingBodyShowExactLocationDefault = false;
+export const createListingBodyAmenitiesDefault = [];
 export const createListingBodyAmenitiesMax = 9;
 
 export const createListingBodyPhotosItemMax = 2048;
 
+export const createListingBodyPhotosDefault = [];
 export const createListingBodyPhotosMax = 10;
+
+export const createListingBodyMinRentalMonthsOneMax = 60;
+
+export const createListingBodyEstimatedUtilitiesOneMin = 0;
+export const createListingBodyEstimatedUtilitiesOneMax = 100000000;
+
+export const createListingBodyRulesOneMax = 2000;
 
 
 
@@ -319,23 +333,29 @@ export const CreateListingBody = zod.object({
   "title": zod.string().min(createListingBodyTitleMin).max(createListingBodyTitleMax),
   "description": zod.string().min(createListingBodyDescriptionMin).max(createListingBodyDescriptionMax),
   "rentAmount": zod.number().int().gt(createListingBodyRentAmountExclusiveMin).max(createListingBodyRentAmountMax),
-  "currency": zod.enum(['IQD', 'USD']).optional(),
-  "billsIncluded": zod.array(zod.enum(['water', 'electricity', 'generator', 'internet', 'gas'])).max(createListingBodyBillsIncludedMax).optional(),
-  "deposit": zod.number().int().min(createListingBodyDepositMin).max(createListingBodyDepositMax).nullish(),
+  "currency": zod.enum(['IQD', 'USD']).default(createListingBodyCurrencyDefault),
+  "billsIncluded": zod.array(zod.enum(['water', 'electricity', 'generator', 'internet', 'gas'])).max(createListingBodyBillsIncludedMax).default(createListingBodyBillsIncludedDefault),
+  "deposit": zod.union([zod.number().int().min(createListingBodyDepositOneMin).max(createListingBodyDepositOneMax),zod.null()]).optional(),
   "bedrooms": zod.number().int().min(createListingBodyBedroomsMin).max(createListingBodyBedroomsMax),
   "bathrooms": zod.number().int().min(createListingBodyBathroomsMin).max(createListingBodyBathroomsMax),
-  "floor": zod.number().int().min(createListingBodyFloorMin).max(createListingBodyFloorMax).nullish(),
+  "floor": zod.union([zod.number().int().min(createListingBodyFloorOneMin).max(createListingBodyFloorOneMax),zod.null()]).optional(),
   "furnished": zod.enum(['yes', 'no', 'partial']),
   "maxOccupants": zod.number().int().min(1).max(createListingBodyMaxOccupantsMax),
-  "genderPreference": zod.enum(['male', 'female', 'any']).optional(),
-  "neighborhoodId": zod.number().int().min(1),
+  "genderPreference": zod.enum(['male', 'female', 'any']).default(createListingBodyGenderPreferenceDefault),
+  "neighborhoodId": zod.number().int().gt(createListingBodyNeighborhoodIdExclusiveMin),
   "addressText": zod.string().min(createListingBodyAddressTextMin).max(createListingBodyAddressTextMax),
-  "lat": zod.number().min(createListingBodyLatMin).max(createListingBodyLatMax).nullish(),
-  "lng": zod.number().min(createListingBodyLngMin).max(createListingBodyLngMax).nullish(),
-  "showExactLocation": zod.boolean().optional(),
-  "amenities": zod.array(zod.enum(['AC', 'heating', 'washing_machine', 'kitchen', 'balcony', 'parking', 'elevator', 'security', 'internet'])).max(createListingBodyAmenitiesMax).optional(),
+  "lat": zod.union([zod.number().min(createListingBodyLatOneMin).max(createListingBodyLatOneMax),zod.null()]).optional(),
+  "lng": zod.union([zod.number().min(createListingBodyLngOneMin).max(createListingBodyLngOneMax),zod.null()]).optional(),
+  "showExactLocation": zod.boolean().default(createListingBodyShowExactLocationDefault),
+  "amenities": zod.array(zod.enum(['AC', 'heating', 'washing_machine', 'kitchen', 'balcony', 'parking', 'elevator', 'security', 'internet'])).max(createListingBodyAmenitiesMax).default(createListingBodyAmenitiesDefault),
   "availableFrom": zod.coerce.date(),
-  "photos": zod.array(zod.string().max(createListingBodyPhotosItemMax)).max(createListingBodyPhotosMax).optional().describe('URLs from POST /photos, or https:// links')
+  "photos": zod.array(zod.string().max(createListingBodyPhotosItemMax)).max(createListingBodyPhotosMax).default(createListingBodyPhotosDefault),
+  "minRentalMonths": zod.union([zod.number().int().min(1).max(createListingBodyMinRentalMonthsOneMax),zod.null()]).optional(),
+  "estimatedUtilities": zod.union([zod.number().int().min(createListingBodyEstimatedUtilitiesOneMin).max(createListingBodyEstimatedUtilitiesOneMax),zod.null()]).optional(),
+  "rules": zod.union([zod.string().max(createListingBodyRulesOneMax),zod.null()]).optional(),
+  "electricity": zod.union([zod.enum(['grid_24h', 'grid_and_generator', 'limited']),zod.null()]).optional(),
+  "water": zod.union([zod.enum(['always', 'scheduled', 'tank']),zod.null()]).optional(),
+  "internetAvailable": zod.union([zod.boolean(),zod.null()]).optional()
 })
 
 export const CreateListingResponse = zod.object({
@@ -355,8 +375,8 @@ export const CreateListingResponse = zod.object({
   "nameCkb": zod.string(),
   "nameAr": zod.string()
 }),
-  "coverPhotoUrl": zod.string().nullable(),
-  "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "coverPhotoUrl": zod.union([zod.string(),zod.null()]),
+  "distanceKm": zod.union([zod.number(),zod.null()]),
   "location": zod.object({
   "lat": zod.number(),
   "lng": zod.number(),
@@ -364,16 +384,22 @@ export const CreateListingResponse = zod.object({
 }),
   "availableFrom": zod.coerce.date(),
   "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
-  "lastConfirmedAt": zod.coerce.date(),
-  "createdAt": zod.coerce.date()
-}).and(zod.object({
+  "lastConfirmedAt": zod.string(),
+  "createdAt": zod.string(),
   "description": zod.string(),
   "billsIncluded": zod.array(zod.string()),
-  "deposit": zod.number().int().nullable(),
-  "floor": zod.number().int().nullable(),
+  "deposit": zod.union([zod.number().int(),zod.null()]),
+  "floor": zod.union([zod.number().int(),zod.null()]),
   "amenities": zod.array(zod.string()),
   "addressText": zod.string(),
   "showExactLocation": zod.boolean(),
+  "minRentalMonths": zod.union([zod.number().int(),zod.null()]),
+  "estimatedUtilities": zod.union([zod.number().int(),zod.null()]),
+  "rules": zod.union([zod.string(),zod.null()]),
+  "electricity": zod.union([zod.enum(['grid_24h', 'grid_and_generator', 'limited']),zod.null()]),
+  "water": zod.union([zod.enum(['always', 'scheduled', 'tank']),zod.null()]),
+  "internetAvailable": zod.union([zod.boolean(),zod.null()]),
+  "ownerVerified": zod.boolean(),
   "photos": zod.array(zod.object({
   "id": zod.number().int(),
   "url": zod.string()
@@ -386,7 +412,7 @@ export const CreateListingResponse = zod.object({
 }),
   "viewCount": zod.number().int(),
   "isMine": zod.boolean()
-}))
+})
 
 
 /**
@@ -513,8 +539,8 @@ export const GetListingResponse = zod.object({
   "nameCkb": zod.string(),
   "nameAr": zod.string()
 }),
-  "coverPhotoUrl": zod.string().nullable(),
-  "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "coverPhotoUrl": zod.union([zod.string(),zod.null()]),
+  "distanceKm": zod.union([zod.number(),zod.null()]),
   "location": zod.object({
   "lat": zod.number(),
   "lng": zod.number(),
@@ -522,16 +548,22 @@ export const GetListingResponse = zod.object({
 }),
   "availableFrom": zod.coerce.date(),
   "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
-  "lastConfirmedAt": zod.coerce.date(),
-  "createdAt": zod.coerce.date()
-}).and(zod.object({
+  "lastConfirmedAt": zod.string(),
+  "createdAt": zod.string(),
   "description": zod.string(),
   "billsIncluded": zod.array(zod.string()),
-  "deposit": zod.number().int().nullable(),
-  "floor": zod.number().int().nullable(),
+  "deposit": zod.union([zod.number().int(),zod.null()]),
+  "floor": zod.union([zod.number().int(),zod.null()]),
   "amenities": zod.array(zod.string()),
   "addressText": zod.string(),
   "showExactLocation": zod.boolean(),
+  "minRentalMonths": zod.union([zod.number().int(),zod.null()]),
+  "estimatedUtilities": zod.union([zod.number().int(),zod.null()]),
+  "rules": zod.union([zod.string(),zod.null()]),
+  "electricity": zod.union([zod.enum(['grid_24h', 'grid_and_generator', 'limited']),zod.null()]),
+  "water": zod.union([zod.enum(['always', 'scheduled', 'tank']),zod.null()]),
+  "internetAvailable": zod.union([zod.boolean(),zod.null()]),
+  "ownerVerified": zod.boolean(),
   "photos": zod.array(zod.object({
   "id": zod.number().int(),
   "url": zod.string()
@@ -544,79 +576,93 @@ export const GetListingResponse = zod.object({
 }),
   "viewCount": zod.number().int(),
   "isMine": zod.boolean()
-}))
+})
 
 
 /**
  * @summary Edit a listing or change its status
  */
-export const updateListingBodyTitleMin = 5;
-export const updateListingBodyTitleMax = 160;
+export const updateListingBodyTitleOneMin = 5;
+export const updateListingBodyTitleOneMax = 160;
 
-export const updateListingBodyDescriptionMin = 20;
-export const updateListingBodyDescriptionMax = 3000;
+export const updateListingBodyDescriptionOneMin = 20;
+export const updateListingBodyDescriptionOneMax = 3000;
 
-export const updateListingBodyRentAmountExclusiveMin = 0;
-export const updateListingBodyRentAmountMax = 100000000;
+export const updateListingBodyRentAmountOneExclusiveMin = 0;
+export const updateListingBodyRentAmountOneMax = 100000000;
 
-export const updateListingBodyBillsIncludedMax = 5;
+export const updateListingBodyBillsIncludedOneMax = 5;
 
-export const updateListingBodyDepositMin = 0;
-export const updateListingBodyDepositMax = 100000000;
+export const updateListingBodyDepositOneMin = 0;
+export const updateListingBodyDepositOneMax = 100000000;
 
-export const updateListingBodyBedroomsMin = 0;
-export const updateListingBodyBedroomsMax = 20;
+export const updateListingBodyBedroomsOneMin = 0;
+export const updateListingBodyBedroomsOneMax = 20;
 
-export const updateListingBodyBathroomsMin = 0;
-export const updateListingBodyBathroomsMax = 10;
+export const updateListingBodyBathroomsOneMin = 0;
+export const updateListingBodyBathroomsOneMax = 10;
 
-export const updateListingBodyFloorMin = -3;
-export const updateListingBodyFloorMax = 60;
+export const updateListingBodyFloorOneMin = -3;
+export const updateListingBodyFloorOneMax = 60;
 
-export const updateListingBodyMaxOccupantsMax = 20;
+export const updateListingBodyMaxOccupantsOneMax = 20;
 
+export const updateListingBodyNeighborhoodIdOneExclusiveMin = 0;
 
-export const updateListingBodyAddressTextMin = 3;
-export const updateListingBodyAddressTextMax = 300;
+export const updateListingBodyAddressTextOneMin = 3;
+export const updateListingBodyAddressTextOneMax = 300;
 
-export const updateListingBodyLatMin = 34.5;
-export const updateListingBodyLatMax = 36.6;
+export const updateListingBodyLatOneMin = 34.5;
+export const updateListingBodyLatOneMax = 36.6;
 
-export const updateListingBodyLngMin = 44.5;
-export const updateListingBodyLngMax = 46.4;
+export const updateListingBodyLngOneMin = 44.5;
+export const updateListingBodyLngOneMax = 46.4;
 
-export const updateListingBodyAmenitiesMax = 9;
+export const updateListingBodyAmenitiesOneMax = 9;
 
-export const updateListingBodyPhotosItemMax = 2048;
+export const updateListingBodyPhotosOneItemMax = 2048;
 
-export const updateListingBodyPhotosMax = 10;
+export const updateListingBodyPhotosOneMax = 10;
+
+export const updateListingBodyMinRentalMonthsOneMax = 60;
+
+export const updateListingBodyEstimatedUtilitiesOneMin = 0;
+export const updateListingBodyEstimatedUtilitiesOneMax = 100000000;
+
+export const updateListingBodyRulesOneMax = 2000;
 
 
 
 export const UpdateListingBody = zod.object({
-  "type": zod.enum(['apartment', 'private_room', 'shared_room']).optional(),
-  "title": zod.string().min(updateListingBodyTitleMin).max(updateListingBodyTitleMax).optional(),
-  "description": zod.string().min(updateListingBodyDescriptionMin).max(updateListingBodyDescriptionMax).optional(),
-  "rentAmount": zod.number().int().gt(updateListingBodyRentAmountExclusiveMin).max(updateListingBodyRentAmountMax).optional(),
-  "currency": zod.enum(['IQD', 'USD']).optional(),
-  "billsIncluded": zod.array(zod.enum(['water', 'electricity', 'generator', 'internet', 'gas'])).max(updateListingBodyBillsIncludedMax).optional(),
-  "deposit": zod.number().int().min(updateListingBodyDepositMin).max(updateListingBodyDepositMax).nullish(),
-  "bedrooms": zod.number().int().min(updateListingBodyBedroomsMin).max(updateListingBodyBedroomsMax).optional(),
-  "bathrooms": zod.number().int().min(updateListingBodyBathroomsMin).max(updateListingBodyBathroomsMax).optional(),
-  "floor": zod.number().int().min(updateListingBodyFloorMin).max(updateListingBodyFloorMax).nullish(),
-  "furnished": zod.enum(['yes', 'no', 'partial']).optional(),
-  "maxOccupants": zod.number().int().min(1).max(updateListingBodyMaxOccupantsMax).optional(),
-  "genderPreference": zod.enum(['male', 'female', 'any']).optional(),
-  "neighborhoodId": zod.number().int().min(1).optional(),
-  "addressText": zod.string().min(updateListingBodyAddressTextMin).max(updateListingBodyAddressTextMax).optional(),
-  "lat": zod.number().min(updateListingBodyLatMin).max(updateListingBodyLatMax).nullish(),
-  "lng": zod.number().min(updateListingBodyLngMin).max(updateListingBodyLngMax).nullish(),
-  "showExactLocation": zod.boolean().optional(),
-  "amenities": zod.array(zod.enum(['AC', 'heating', 'washing_machine', 'kitchen', 'balcony', 'parking', 'elevator', 'security', 'internet'])).max(updateListingBodyAmenitiesMax).optional(),
-  "availableFrom": zod.coerce.date().optional(),
-  "photos": zod.array(zod.string().max(updateListingBodyPhotosItemMax)).max(updateListingBodyPhotosMax).optional(),
-  "status": zod.enum(['active', 'rented', 'hidden']).optional()
-}).describe('Send only the fields to change. Sending photos replaces all photos.')
+  "type": zod.union([zod.enum(['apartment', 'private_room', 'shared_room']),zod.null()]).optional(),
+  "title": zod.union([zod.string().min(updateListingBodyTitleOneMin).max(updateListingBodyTitleOneMax),zod.null()]).optional(),
+  "description": zod.union([zod.string().min(updateListingBodyDescriptionOneMin).max(updateListingBodyDescriptionOneMax),zod.null()]).optional(),
+  "rentAmount": zod.union([zod.number().int().gt(updateListingBodyRentAmountOneExclusiveMin).max(updateListingBodyRentAmountOneMax),zod.null()]).optional(),
+  "currency": zod.union([zod.enum(['IQD', 'USD']),zod.null()]).optional(),
+  "billsIncluded": zod.union([zod.array(zod.enum(['water', 'electricity', 'generator', 'internet', 'gas'])).max(updateListingBodyBillsIncludedOneMax),zod.null()]).optional(),
+  "deposit": zod.union([zod.number().int().min(updateListingBodyDepositOneMin).max(updateListingBodyDepositOneMax),zod.null()]).optional(),
+  "bedrooms": zod.union([zod.number().int().min(updateListingBodyBedroomsOneMin).max(updateListingBodyBedroomsOneMax),zod.null()]).optional(),
+  "bathrooms": zod.union([zod.number().int().min(updateListingBodyBathroomsOneMin).max(updateListingBodyBathroomsOneMax),zod.null()]).optional(),
+  "floor": zod.union([zod.number().int().min(updateListingBodyFloorOneMin).max(updateListingBodyFloorOneMax),zod.null()]).optional(),
+  "furnished": zod.union([zod.enum(['yes', 'no', 'partial']),zod.null()]).optional(),
+  "maxOccupants": zod.union([zod.number().int().min(1).max(updateListingBodyMaxOccupantsOneMax),zod.null()]).optional(),
+  "genderPreference": zod.union([zod.enum(['male', 'female', 'any']),zod.null()]).optional(),
+  "neighborhoodId": zod.union([zod.number().int().gt(updateListingBodyNeighborhoodIdOneExclusiveMin),zod.null()]).optional(),
+  "addressText": zod.union([zod.string().min(updateListingBodyAddressTextOneMin).max(updateListingBodyAddressTextOneMax),zod.null()]).optional(),
+  "lat": zod.union([zod.number().min(updateListingBodyLatOneMin).max(updateListingBodyLatOneMax),zod.null()]).optional(),
+  "lng": zod.union([zod.number().min(updateListingBodyLngOneMin).max(updateListingBodyLngOneMax),zod.null()]).optional(),
+  "showExactLocation": zod.union([zod.boolean(),zod.null()]).optional(),
+  "amenities": zod.union([zod.array(zod.enum(['AC', 'heating', 'washing_machine', 'kitchen', 'balcony', 'parking', 'elevator', 'security', 'internet'])).max(updateListingBodyAmenitiesOneMax),zod.null()]).optional(),
+  "availableFrom": zod.union([zod.coerce.date(),zod.null()]).optional(),
+  "photos": zod.union([zod.array(zod.string().max(updateListingBodyPhotosOneItemMax)).max(updateListingBodyPhotosOneMax),zod.null()]).optional(),
+  "status": zod.union([zod.enum(['active', 'rented', 'hidden']),zod.null()]).optional(),
+  "minRentalMonths": zod.union([zod.number().int().min(1).max(updateListingBodyMinRentalMonthsOneMax),zod.null()]).optional(),
+  "estimatedUtilities": zod.union([zod.number().int().min(updateListingBodyEstimatedUtilitiesOneMin).max(updateListingBodyEstimatedUtilitiesOneMax),zod.null()]).optional(),
+  "rules": zod.union([zod.string().max(updateListingBodyRulesOneMax),zod.null()]).optional(),
+  "electricity": zod.union([zod.enum(['grid_24h', 'grid_and_generator', 'limited']),zod.null()]).optional(),
+  "water": zod.union([zod.enum(['always', 'scheduled', 'tank']),zod.null()]).optional(),
+  "internetAvailable": zod.union([zod.boolean(),zod.null()]).optional()
+})
 
 export const UpdateListingResponse = zod.object({
   "id": zod.string().uuid(),
@@ -635,8 +681,8 @@ export const UpdateListingResponse = zod.object({
   "nameCkb": zod.string(),
   "nameAr": zod.string()
 }),
-  "coverPhotoUrl": zod.string().nullable(),
-  "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "coverPhotoUrl": zod.union([zod.string(),zod.null()]),
+  "distanceKm": zod.union([zod.number(),zod.null()]),
   "location": zod.object({
   "lat": zod.number(),
   "lng": zod.number(),
@@ -644,16 +690,22 @@ export const UpdateListingResponse = zod.object({
 }),
   "availableFrom": zod.coerce.date(),
   "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
-  "lastConfirmedAt": zod.coerce.date(),
-  "createdAt": zod.coerce.date()
-}).and(zod.object({
+  "lastConfirmedAt": zod.string(),
+  "createdAt": zod.string(),
   "description": zod.string(),
   "billsIncluded": zod.array(zod.string()),
-  "deposit": zod.number().int().nullable(),
-  "floor": zod.number().int().nullable(),
+  "deposit": zod.union([zod.number().int(),zod.null()]),
+  "floor": zod.union([zod.number().int(),zod.null()]),
   "amenities": zod.array(zod.string()),
   "addressText": zod.string(),
   "showExactLocation": zod.boolean(),
+  "minRentalMonths": zod.union([zod.number().int(),zod.null()]),
+  "estimatedUtilities": zod.union([zod.number().int(),zod.null()]),
+  "rules": zod.union([zod.string(),zod.null()]),
+  "electricity": zod.union([zod.enum(['grid_24h', 'grid_and_generator', 'limited']),zod.null()]),
+  "water": zod.union([zod.enum(['always', 'scheduled', 'tank']),zod.null()]),
+  "internetAvailable": zod.union([zod.boolean(),zod.null()]),
+  "ownerVerified": zod.boolean(),
   "photos": zod.array(zod.object({
   "id": zod.number().int(),
   "url": zod.string()
@@ -666,7 +718,7 @@ export const UpdateListingResponse = zod.object({
 }),
   "viewCount": zod.number().int(),
   "isMine": zod.boolean()
-}))
+})
 
 
 /**
@@ -695,8 +747,8 @@ export const ConfirmListingResponse = zod.object({
   "nameCkb": zod.string(),
   "nameAr": zod.string()
 }),
-  "coverPhotoUrl": zod.string().nullable(),
-  "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "coverPhotoUrl": zod.union([zod.string(),zod.null()]),
+  "distanceKm": zod.union([zod.number(),zod.null()]),
   "location": zod.object({
   "lat": zod.number(),
   "lng": zod.number(),
@@ -704,16 +756,22 @@ export const ConfirmListingResponse = zod.object({
 }),
   "availableFrom": zod.coerce.date(),
   "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
-  "lastConfirmedAt": zod.coerce.date(),
-  "createdAt": zod.coerce.date()
-}).and(zod.object({
+  "lastConfirmedAt": zod.string(),
+  "createdAt": zod.string(),
   "description": zod.string(),
   "billsIncluded": zod.array(zod.string()),
-  "deposit": zod.number().int().nullable(),
-  "floor": zod.number().int().nullable(),
+  "deposit": zod.union([zod.number().int(),zod.null()]),
+  "floor": zod.union([zod.number().int(),zod.null()]),
   "amenities": zod.array(zod.string()),
   "addressText": zod.string(),
   "showExactLocation": zod.boolean(),
+  "minRentalMonths": zod.union([zod.number().int(),zod.null()]),
+  "estimatedUtilities": zod.union([zod.number().int(),zod.null()]),
+  "rules": zod.union([zod.string(),zod.null()]),
+  "electricity": zod.union([zod.enum(['grid_24h', 'grid_and_generator', 'limited']),zod.null()]),
+  "water": zod.union([zod.enum(['always', 'scheduled', 'tank']),zod.null()]),
+  "internetAvailable": zod.union([zod.boolean(),zod.null()]),
+  "ownerVerified": zod.boolean(),
   "photos": zod.array(zod.object({
   "id": zod.number().int(),
   "url": zod.string()
@@ -726,7 +784,7 @@ export const ConfirmListingResponse = zod.object({
 }),
   "viewCount": zod.number().int(),
   "isMine": zod.boolean()
-}))
+})
 
 
 /**
@@ -1500,229 +1558,18 @@ export const AskAssistantResponse = zod.object({
 
 
 /**
- * @summary Viewings you requested or received, newest first
- */
-export const GetViewingsResponseItem = zod.object({
-  "id": zod.string().uuid(),
-  "listing": zod.object({
-  "id": zod.string().uuid(),
-  "title": zod.string(),
-  "coverPhotoUrl": zod.string().nullable(),
-  "rentAmount": zod.number().int(),
-  "currency": zod.enum(['IQD', 'USD']),
-  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
-}),
-  "student": zod.object({
-  "id": zod.string().uuid(),
-  "fullName": zod.string(),
-  "role": zod.enum(['student', 'owner', 'admin'])
-}),
-  "owner": zod.object({
-  "id": zod.string().uuid(),
-  "fullName": zod.string(),
-  "role": zod.enum(['student', 'owner', 'admin'])
-}),
-  "scheduledAt": zod.string(),
-  "mode": zod.enum(['in_person', 'video']),
-  "note": zod.union([zod.string(),zod.null()]),
-  "ownerNote": zod.union([zod.string(),zod.null()]),
-  "status": zod.enum(['pending', 'confirmed', 'declined', 'cancelled', 'completed']),
-  "createdAt": zod.string()
-})
-export const GetViewingsResponse = zod.array(GetViewingsResponseItem)
-
-
-/**
- * @summary Ask to see a home at a given time
- */
-export const requestViewingBodyModeDefault = `in_person`;
-export const requestViewingBodyNoteOneMax = 500;
-
-
-
-export const RequestViewingBody = zod.object({
-  "listingId": zod.string().uuid(),
-  "scheduledAt": zod.coerce.date(),
-  "mode": zod.enum(['in_person', 'video']).default(requestViewingBodyModeDefault),
-  "note": zod.union([zod.string().max(requestViewingBodyNoteOneMax),zod.null()]).optional()
-})
-
-export const RequestViewingResponse = zod.object({
-  "id": zod.string().uuid(),
-  "listing": zod.object({
-  "id": zod.string().uuid(),
-  "title": zod.string(),
-  "coverPhotoUrl": zod.string().nullable(),
-  "rentAmount": zod.number().int(),
-  "currency": zod.enum(['IQD', 'USD']),
-  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
-}),
-  "student": zod.object({
-  "id": zod.string().uuid(),
-  "fullName": zod.string(),
-  "role": zod.enum(['student', 'owner', 'admin'])
-}),
-  "owner": zod.object({
-  "id": zod.string().uuid(),
-  "fullName": zod.string(),
-  "role": zod.enum(['student', 'owner', 'admin'])
-}),
-  "scheduledAt": zod.string(),
-  "mode": zod.enum(['in_person', 'video']),
-  "note": zod.union([zod.string(),zod.null()]),
-  "ownerNote": zod.union([zod.string(),zod.null()]),
-  "status": zod.enum(['pending', 'confirmed', 'declined', 'cancelled', 'completed']),
-  "createdAt": zod.string()
-})
-
-
-/**
- * @summary Owner: confirm, decline or reschedule a viewing
- */
-export const respondToViewingBodyNoteOneMax = 500;
-
-
-
-export const RespondToViewingBody = zod.object({
-  "action": zod.enum(['confirm', 'decline', 'reschedule']),
-  "scheduledAt": zod.union([zod.coerce.date(),zod.null()]).optional(),
-  "note": zod.union([zod.string().max(respondToViewingBodyNoteOneMax),zod.null()]).optional()
-})
-
-export const RespondToViewingResponse = zod.object({
-  "id": zod.string().uuid(),
-  "listing": zod.object({
-  "id": zod.string().uuid(),
-  "title": zod.string(),
-  "coverPhotoUrl": zod.string().nullable(),
-  "rentAmount": zod.number().int(),
-  "currency": zod.enum(['IQD', 'USD']),
-  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
-}),
-  "student": zod.object({
-  "id": zod.string().uuid(),
-  "fullName": zod.string(),
-  "role": zod.enum(['student', 'owner', 'admin'])
-}),
-  "owner": zod.object({
-  "id": zod.string().uuid(),
-  "fullName": zod.string(),
-  "role": zod.enum(['student', 'owner', 'admin'])
-}),
-  "scheduledAt": zod.string(),
-  "mode": zod.enum(['in_person', 'video']),
-  "note": zod.union([zod.string(),zod.null()]),
-  "ownerNote": zod.union([zod.string(),zod.null()]),
-  "status": zod.enum(['pending', 'confirmed', 'declined', 'cancelled', 'completed']),
-  "createdAt": zod.string()
-})
-
-
-/**
- * @summary Cancel a viewing
- */
-export const CancelViewingResponse = zod.object({
-  "id": zod.string().uuid(),
-  "listing": zod.object({
-  "id": zod.string().uuid(),
-  "title": zod.string(),
-  "coverPhotoUrl": zod.string().nullable(),
-  "rentAmount": zod.number().int(),
-  "currency": zod.enum(['IQD', 'USD']),
-  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
-}),
-  "student": zod.object({
-  "id": zod.string().uuid(),
-  "fullName": zod.string(),
-  "role": zod.enum(['student', 'owner', 'admin'])
-}),
-  "owner": zod.object({
-  "id": zod.string().uuid(),
-  "fullName": zod.string(),
-  "role": zod.enum(['student', 'owner', 'admin'])
-}),
-  "scheduledAt": zod.string(),
-  "mode": zod.enum(['in_person', 'video']),
-  "note": zod.union([zod.string(),zod.null()]),
-  "ownerNote": zod.union([zod.string(),zod.null()]),
-  "status": zod.enum(['pending', 'confirmed', 'declined', 'cancelled', 'completed']),
-  "createdAt": zod.string()
-})
-
-
-/**
- * @summary Owner: mark a viewing as done
- */
-export const CompleteViewingResponse = zod.object({
-  "id": zod.string().uuid(),
-  "listing": zod.object({
-  "id": zod.string().uuid(),
-  "title": zod.string(),
-  "coverPhotoUrl": zod.string().nullable(),
-  "rentAmount": zod.number().int(),
-  "currency": zod.enum(['IQD', 'USD']),
-  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
-}),
-  "student": zod.object({
-  "id": zod.string().uuid(),
-  "fullName": zod.string(),
-  "role": zod.enum(['student', 'owner', 'admin'])
-}),
-  "owner": zod.object({
-  "id": zod.string().uuid(),
-  "fullName": zod.string(),
-  "role": zod.enum(['student', 'owner', 'admin'])
-}),
-  "scheduledAt": zod.string(),
-  "mode": zod.enum(['in_person', 'video']),
-  "note": zod.union([zod.string(),zod.null()]),
-  "ownerNote": zod.union([zod.string(),zod.null()]),
-  "status": zod.enum(['pending', 'confirmed', 'declined', 'cancelled', 'completed']),
-  "createdAt": zod.string()
-})
-
-
-/**
- * @summary Applications you sent or received, newest first
- */
-export const GetApplicationsResponseItem = zod.object({
-  "id": zod.string().uuid(),
-  "listing": zod.object({
-  "id": zod.string().uuid(),
-  "title": zod.string(),
-  "coverPhotoUrl": zod.string().nullable(),
-  "rentAmount": zod.number().int(),
-  "currency": zod.enum(['IQD', 'USD']),
-  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
-}),
-  "student": zod.object({
-  "id": zod.string().uuid(),
-  "fullName": zod.string(),
-  "role": zod.enum(['student', 'owner', 'admin'])
-}),
-  "owner": zod.object({
-  "id": zod.string().uuid(),
-  "fullName": zod.string(),
-  "role": zod.enum(['student', 'owner', 'admin'])
-}),
-  "moveInDate": zod.coerce.date(),
-  "leaseMonths": zod.number().int(),
-  "occupants": zod.number().int(),
-  "message": zod.union([zod.string(),zod.null()]),
-  "status": zod.enum(['pending', 'accepted', 'rejected', 'withdrawn', 'contracted']),
-  "contractId": zod.union([zod.string().uuid(),zod.null()]),
-  "createdAt": zod.string()
-})
-export const GetApplicationsResponse = zod.array(GetApplicationsResponseItem)
-
-
-/**
  * @summary Apply to rent a home
  */
 export const applyToListingBodyLeaseMonthsMax = 36;
 
 export const applyToListingBodyOccupantsDefault = 1;
 export const applyToListingBodyOccupantsMax = 10;
+
+export const applyToListingBodyBudgetMonthlyOneMin = 0;
+export const applyToListingBodyBudgetMonthlyOneMax = 1000000000;
+
+export const applyToListingBodyLivingWithRoommatesDefault = false;
+export const applyToListingBodyRequirementsOneMax = 500;
 
 export const applyToListingBodyMessageOneMax = 1000;
 
@@ -1733,6 +1580,9 @@ export const ApplyToListingBody = zod.object({
   "moveInDate": zod.coerce.date(),
   "leaseMonths": zod.number().int().min(1).max(applyToListingBodyLeaseMonthsMax),
   "occupants": zod.number().int().min(1).max(applyToListingBodyOccupantsMax).default(applyToListingBodyOccupantsDefault),
+  "budgetMonthly": zod.union([zod.number().int().min(applyToListingBodyBudgetMonthlyOneMin).max(applyToListingBodyBudgetMonthlyOneMax),zod.null()]).optional(),
+  "livingWithRoommates": zod.boolean().default(applyToListingBodyLivingWithRoommatesDefault),
+  "requirements": zod.union([zod.string().max(applyToListingBodyRequirementsOneMax),zod.null()]).optional(),
   "message": zod.union([zod.string().max(applyToListingBodyMessageOneMax),zod.null()]).optional()
 })
 
@@ -1759,21 +1609,71 @@ export const ApplyToListingResponse = zod.object({
   "moveInDate": zod.coerce.date(),
   "leaseMonths": zod.number().int(),
   "occupants": zod.number().int(),
+  "budgetMonthly": zod.union([zod.number().int(),zod.null()]),
+  "livingWithRoommates": zod.boolean(),
+  "requirements": zod.union([zod.string(),zod.null()]),
   "message": zod.union([zod.string(),zod.null()]),
-  "status": zod.enum(['pending', 'accepted', 'rejected', 'withdrawn', 'contracted']),
+  "clarificationNote": zod.union([zod.string(),zod.null()]),
+  "clarificationReply": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['submitted', 'under_review', 'clarification_requested', 'offer_received', 'declined', 'withdrawn', 'expired', 'converted']),
+  "expiresAt": zod.string(),
   "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "offers": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "applicationId": zod.string().uuid(),
+  "version": zod.number().int(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "depositAmount": zod.number().int(),
+  "startDate": zod.coerce.date(),
+  "endDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "includedUtilities": zod.array(zod.string()),
+  "additionalCharges": zod.array(zod.object({
+  "label": zod.string(),
+  "amount": zod.number().int()
+})),
+  "occupants": zod.number().int(),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']),
+  "rentDueDay": zod.number().int(),
+  "rules": zod.union([zod.string(),zod.null()]),
+  "conditions": zod.union([zod.string(),zod.null()]),
+  "expiresAt": zod.string(),
+  "status": zod.enum(['pending', 'accepted', 'declined', 'expired', 'withdrawn', 'superseded', 'changes_requested']),
+  "studentNote": zod.union([zod.string(),zod.null()]),
+  "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "createdAt": zod.string(),
+  "respondedAt": zod.union([zod.string(),zod.null()])
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.string(),
+  "text": zod.string(),
+  "subjectType": zod.string(),
+  "subjectId": zod.string().uuid(),
+  "listing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "createdAt": zod.string()
+})),
   "createdAt": zod.string()
 })
 
 
 /**
- * @summary Owner: accept or reject an application
+ * @summary Applications you sent or received, newest first
  */
-export const DecideApplicationBody = zod.object({
-  "action": zod.enum(['accept', 'reject'])
+export const GetApplicationsQueryParams = zod.object({
+  "listingId": zod.union([zod.coerce.string().uuid(),zod.null()]).optional(),
+  "status": zod.union([zod.enum(['submitted', 'under_review', 'clarification_requested', 'offer_received', 'declined', 'withdrawn', 'expired', 'converted']),zod.null()]).optional()
 })
 
-export const DecideApplicationResponse = zod.object({
+export const GetApplicationsResponseItem = zod.object({
   "id": zod.string().uuid(),
   "listing": zod.object({
   "id": zod.string().uuid(),
@@ -1796,9 +1696,322 @@ export const DecideApplicationResponse = zod.object({
   "moveInDate": zod.coerce.date(),
   "leaseMonths": zod.number().int(),
   "occupants": zod.number().int(),
+  "budgetMonthly": zod.union([zod.number().int(),zod.null()]),
+  "livingWithRoommates": zod.boolean(),
+  "requirements": zod.union([zod.string(),zod.null()]),
   "message": zod.union([zod.string(),zod.null()]),
-  "status": zod.enum(['pending', 'accepted', 'rejected', 'withdrawn', 'contracted']),
+  "clarificationNote": zod.union([zod.string(),zod.null()]),
+  "clarificationReply": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['submitted', 'under_review', 'clarification_requested', 'offer_received', 'declined', 'withdrawn', 'expired', 'converted']),
+  "expiresAt": zod.string(),
   "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "offers": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "applicationId": zod.string().uuid(),
+  "version": zod.number().int(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "depositAmount": zod.number().int(),
+  "startDate": zod.coerce.date(),
+  "endDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "includedUtilities": zod.array(zod.string()),
+  "additionalCharges": zod.array(zod.object({
+  "label": zod.string(),
+  "amount": zod.number().int()
+})),
+  "occupants": zod.number().int(),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']),
+  "rentDueDay": zod.number().int(),
+  "rules": zod.union([zod.string(),zod.null()]),
+  "conditions": zod.union([zod.string(),zod.null()]),
+  "expiresAt": zod.string(),
+  "status": zod.enum(['pending', 'accepted', 'declined', 'expired', 'withdrawn', 'superseded', 'changes_requested']),
+  "studentNote": zod.union([zod.string(),zod.null()]),
+  "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "createdAt": zod.string(),
+  "respondedAt": zod.union([zod.string(),zod.null()])
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.string(),
+  "text": zod.string(),
+  "subjectType": zod.string(),
+  "subjectId": zod.string().uuid(),
+  "listing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "createdAt": zod.string()
+})),
+  "createdAt": zod.string()
+})
+export const GetApplicationsResponse = zod.array(GetApplicationsResponseItem)
+
+
+/**
+ * @summary One application with its offers and history
+ */
+export const GetApplicationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "moveInDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "occupants": zod.number().int(),
+  "budgetMonthly": zod.union([zod.number().int(),zod.null()]),
+  "livingWithRoommates": zod.boolean(),
+  "requirements": zod.union([zod.string(),zod.null()]),
+  "message": zod.union([zod.string(),zod.null()]),
+  "clarificationNote": zod.union([zod.string(),zod.null()]),
+  "clarificationReply": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['submitted', 'under_review', 'clarification_requested', 'offer_received', 'declined', 'withdrawn', 'expired', 'converted']),
+  "expiresAt": zod.string(),
+  "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "offers": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "applicationId": zod.string().uuid(),
+  "version": zod.number().int(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "depositAmount": zod.number().int(),
+  "startDate": zod.coerce.date(),
+  "endDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "includedUtilities": zod.array(zod.string()),
+  "additionalCharges": zod.array(zod.object({
+  "label": zod.string(),
+  "amount": zod.number().int()
+})),
+  "occupants": zod.number().int(),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']),
+  "rentDueDay": zod.number().int(),
+  "rules": zod.union([zod.string(),zod.null()]),
+  "conditions": zod.union([zod.string(),zod.null()]),
+  "expiresAt": zod.string(),
+  "status": zod.enum(['pending', 'accepted', 'declined', 'expired', 'withdrawn', 'superseded', 'changes_requested']),
+  "studentNote": zod.union([zod.string(),zod.null()]),
+  "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "createdAt": zod.string(),
+  "respondedAt": zod.union([zod.string(),zod.null()])
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.string(),
+  "text": zod.string(),
+  "subjectType": zod.string(),
+  "subjectId": zod.string().uuid(),
+  "listing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "createdAt": zod.string()
+})),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Owner: start reviewing, ask a question, or decline
+ */
+export const reviewApplicationBodyNoteOneMax = 500;
+
+
+
+export const ReviewApplicationBody = zod.object({
+  "action": zod.enum(['under_review', 'decline', 'request_clarification']),
+  "note": zod.union([zod.string().max(reviewApplicationBodyNoteOneMax),zod.null()]).optional()
+})
+
+export const ReviewApplicationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "moveInDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "occupants": zod.number().int(),
+  "budgetMonthly": zod.union([zod.number().int(),zod.null()]),
+  "livingWithRoommates": zod.boolean(),
+  "requirements": zod.union([zod.string(),zod.null()]),
+  "message": zod.union([zod.string(),zod.null()]),
+  "clarificationNote": zod.union([zod.string(),zod.null()]),
+  "clarificationReply": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['submitted', 'under_review', 'clarification_requested', 'offer_received', 'declined', 'withdrawn', 'expired', 'converted']),
+  "expiresAt": zod.string(),
+  "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "offers": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "applicationId": zod.string().uuid(),
+  "version": zod.number().int(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "depositAmount": zod.number().int(),
+  "startDate": zod.coerce.date(),
+  "endDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "includedUtilities": zod.array(zod.string()),
+  "additionalCharges": zod.array(zod.object({
+  "label": zod.string(),
+  "amount": zod.number().int()
+})),
+  "occupants": zod.number().int(),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']),
+  "rentDueDay": zod.number().int(),
+  "rules": zod.union([zod.string(),zod.null()]),
+  "conditions": zod.union([zod.string(),zod.null()]),
+  "expiresAt": zod.string(),
+  "status": zod.enum(['pending', 'accepted', 'declined', 'expired', 'withdrawn', 'superseded', 'changes_requested']),
+  "studentNote": zod.union([zod.string(),zod.null()]),
+  "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "createdAt": zod.string(),
+  "respondedAt": zod.union([zod.string(),zod.null()])
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.string(),
+  "text": zod.string(),
+  "subjectType": zod.string(),
+  "subjectId": zod.string().uuid(),
+  "listing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "createdAt": zod.string()
+})),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Student: answer the owner's question
+ */
+export const clarifyApplicationBodyReplyMax = 500;
+
+
+
+export const ClarifyApplicationBody = zod.object({
+  "reply": zod.string().min(1).max(clarifyApplicationBodyReplyMax)
+})
+
+export const ClarifyApplicationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "moveInDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "occupants": zod.number().int(),
+  "budgetMonthly": zod.union([zod.number().int(),zod.null()]),
+  "livingWithRoommates": zod.boolean(),
+  "requirements": zod.union([zod.string(),zod.null()]),
+  "message": zod.union([zod.string(),zod.null()]),
+  "clarificationNote": zod.union([zod.string(),zod.null()]),
+  "clarificationReply": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['submitted', 'under_review', 'clarification_requested', 'offer_received', 'declined', 'withdrawn', 'expired', 'converted']),
+  "expiresAt": zod.string(),
+  "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "offers": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "applicationId": zod.string().uuid(),
+  "version": zod.number().int(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "depositAmount": zod.number().int(),
+  "startDate": zod.coerce.date(),
+  "endDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "includedUtilities": zod.array(zod.string()),
+  "additionalCharges": zod.array(zod.object({
+  "label": zod.string(),
+  "amount": zod.number().int()
+})),
+  "occupants": zod.number().int(),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']),
+  "rentDueDay": zod.number().int(),
+  "rules": zod.union([zod.string(),zod.null()]),
+  "conditions": zod.union([zod.string(),zod.null()]),
+  "expiresAt": zod.string(),
+  "status": zod.enum(['pending', 'accepted', 'declined', 'expired', 'withdrawn', 'superseded', 'changes_requested']),
+  "studentNote": zod.union([zod.string(),zod.null()]),
+  "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "createdAt": zod.string(),
+  "respondedAt": zod.union([zod.string(),zod.null()])
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.string(),
+  "text": zod.string(),
+  "subjectType": zod.string(),
+  "subjectId": zod.string().uuid(),
+  "listing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "createdAt": zod.string()
+})),
   "createdAt": zod.string()
 })
 
@@ -1829,19 +2042,380 @@ export const WithdrawApplicationResponse = zod.object({
   "moveInDate": zod.coerce.date(),
   "leaseMonths": zod.number().int(),
   "occupants": zod.number().int(),
+  "budgetMonthly": zod.union([zod.number().int(),zod.null()]),
+  "livingWithRoommates": zod.boolean(),
+  "requirements": zod.union([zod.string(),zod.null()]),
   "message": zod.union([zod.string(),zod.null()]),
-  "status": zod.enum(['pending', 'accepted', 'rejected', 'withdrawn', 'contracted']),
+  "clarificationNote": zod.union([zod.string(),zod.null()]),
+  "clarificationReply": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['submitted', 'under_review', 'clarification_requested', 'offer_received', 'declined', 'withdrawn', 'expired', 'converted']),
+  "expiresAt": zod.string(),
   "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "offers": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "applicationId": zod.string().uuid(),
+  "version": zod.number().int(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "depositAmount": zod.number().int(),
+  "startDate": zod.coerce.date(),
+  "endDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "includedUtilities": zod.array(zod.string()),
+  "additionalCharges": zod.array(zod.object({
+  "label": zod.string(),
+  "amount": zod.number().int()
+})),
+  "occupants": zod.number().int(),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']),
+  "rentDueDay": zod.number().int(),
+  "rules": zod.union([zod.string(),zod.null()]),
+  "conditions": zod.union([zod.string(),zod.null()]),
+  "expiresAt": zod.string(),
+  "status": zod.enum(['pending', 'accepted', 'declined', 'expired', 'withdrawn', 'superseded', 'changes_requested']),
+  "studentNote": zod.union([zod.string(),zod.null()]),
+  "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "createdAt": zod.string(),
+  "respondedAt": zod.union([zod.string(),zod.null()])
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.string(),
+  "text": zod.string(),
+  "subjectType": zod.string(),
+  "subjectId": zod.string().uuid(),
+  "listing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "createdAt": zod.string()
+})),
   "createdAt": zod.string()
 })
 
 
 /**
- * @summary Your contracts, newest first
+ * @summary Owner: send rental terms (a new version replaces the previous offer)
+ */
+export const createOfferBodyRentAmountMax = 1000000000;
+
+export const createOfferBodyDepositAmountDefault = 0;
+export const createOfferBodyDepositAmountMin = 0;
+export const createOfferBodyDepositAmountMax = 1000000000;
+
+export const createOfferBodyLeaseMonthsMax = 60;
+
+export const createOfferBodyIncludedUtilitiesDefault = [];
+export const createOfferBodyIncludedUtilitiesMax = 10;
+
+export const createOfferBodyAdditionalChargesItemLabelMax = 80;
+
+export const createOfferBodyAdditionalChargesItemAmountMin = 0;
+export const createOfferBodyAdditionalChargesItemAmountMax = 1000000000;
+
+export const createOfferBodyAdditionalChargesDefault = [];
+export const createOfferBodyAdditionalChargesMax = 10;
+
+export const createOfferBodyOccupantsDefault = 1;
+export const createOfferBodyOccupantsMax = 10;
+
+export const createOfferBodyPaymentFrequencyDefault = `monthly`;
+export const createOfferBodyRentDueDayDefault = 1;
+export const createOfferBodyRentDueDayMax = 28;
+
+export const createOfferBodyRulesOneMax = 2000;
+
+export const createOfferBodyConditionsOneMax = 2000;
+
+export const createOfferBodyValidDaysDefault = 7;
+export const createOfferBodyValidDaysMax = 30;
+
+
+
+export const CreateOfferBody = zod.object({
+  "rentAmount": zod.number().int().min(1).max(createOfferBodyRentAmountMax),
+  "currency": zod.enum(['IQD', 'USD']),
+  "depositAmount": zod.number().int().min(createOfferBodyDepositAmountMin).max(createOfferBodyDepositAmountMax).default(createOfferBodyDepositAmountDefault),
+  "startDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int().min(1).max(createOfferBodyLeaseMonthsMax),
+  "includedUtilities": zod.array(zod.string()).max(createOfferBodyIncludedUtilitiesMax).default(createOfferBodyIncludedUtilitiesDefault),
+  "additionalCharges": zod.array(zod.object({
+  "label": zod.string().min(1).max(createOfferBodyAdditionalChargesItemLabelMax),
+  "amount": zod.number().int().min(createOfferBodyAdditionalChargesItemAmountMin).max(createOfferBodyAdditionalChargesItemAmountMax)
+})).max(createOfferBodyAdditionalChargesMax).default(createOfferBodyAdditionalChargesDefault),
+  "occupants": zod.number().int().min(1).max(createOfferBodyOccupantsMax).default(createOfferBodyOccupantsDefault),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']).default(createOfferBodyPaymentFrequencyDefault),
+  "rentDueDay": zod.number().int().min(1).max(createOfferBodyRentDueDayMax).default(createOfferBodyRentDueDayDefault),
+  "rules": zod.union([zod.string().max(createOfferBodyRulesOneMax),zod.null()]).optional(),
+  "conditions": zod.union([zod.string().max(createOfferBodyConditionsOneMax),zod.null()]).optional(),
+  "validDays": zod.number().int().min(1).max(createOfferBodyValidDaysMax).default(createOfferBodyValidDaysDefault)
+})
+
+export const CreateOfferResponse = zod.object({
+  "id": zod.string().uuid(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "moveInDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "occupants": zod.number().int(),
+  "budgetMonthly": zod.union([zod.number().int(),zod.null()]),
+  "livingWithRoommates": zod.boolean(),
+  "requirements": zod.union([zod.string(),zod.null()]),
+  "message": zod.union([zod.string(),zod.null()]),
+  "clarificationNote": zod.union([zod.string(),zod.null()]),
+  "clarificationReply": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['submitted', 'under_review', 'clarification_requested', 'offer_received', 'declined', 'withdrawn', 'expired', 'converted']),
+  "expiresAt": zod.string(),
+  "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "offers": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "applicationId": zod.string().uuid(),
+  "version": zod.number().int(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "depositAmount": zod.number().int(),
+  "startDate": zod.coerce.date(),
+  "endDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "includedUtilities": zod.array(zod.string()),
+  "additionalCharges": zod.array(zod.object({
+  "label": zod.string(),
+  "amount": zod.number().int()
+})),
+  "occupants": zod.number().int(),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']),
+  "rentDueDay": zod.number().int(),
+  "rules": zod.union([zod.string(),zod.null()]),
+  "conditions": zod.union([zod.string(),zod.null()]),
+  "expiresAt": zod.string(),
+  "status": zod.enum(['pending', 'accepted', 'declined', 'expired', 'withdrawn', 'superseded', 'changes_requested']),
+  "studentNote": zod.union([zod.string(),zod.null()]),
+  "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "createdAt": zod.string(),
+  "respondedAt": zod.union([zod.string(),zod.null()])
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.string(),
+  "text": zod.string(),
+  "subjectType": zod.string(),
+  "subjectId": zod.string().uuid(),
+  "listing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "createdAt": zod.string()
+})),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Student: accept, decline or ask for changes
+ */
+export const respondToOfferBodyNoteOneMax = 500;
+
+
+
+export const RespondToOfferBody = zod.object({
+  "action": zod.enum(['accept', 'decline', 'request_changes']),
+  "note": zod.union([zod.string().max(respondToOfferBodyNoteOneMax),zod.null()]).optional()
+})
+
+export const RespondToOfferResponse = zod.object({
+  "id": zod.string().uuid(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "moveInDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "occupants": zod.number().int(),
+  "budgetMonthly": zod.union([zod.number().int(),zod.null()]),
+  "livingWithRoommates": zod.boolean(),
+  "requirements": zod.union([zod.string(),zod.null()]),
+  "message": zod.union([zod.string(),zod.null()]),
+  "clarificationNote": zod.union([zod.string(),zod.null()]),
+  "clarificationReply": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['submitted', 'under_review', 'clarification_requested', 'offer_received', 'declined', 'withdrawn', 'expired', 'converted']),
+  "expiresAt": zod.string(),
+  "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "offers": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "applicationId": zod.string().uuid(),
+  "version": zod.number().int(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "depositAmount": zod.number().int(),
+  "startDate": zod.coerce.date(),
+  "endDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "includedUtilities": zod.array(zod.string()),
+  "additionalCharges": zod.array(zod.object({
+  "label": zod.string(),
+  "amount": zod.number().int()
+})),
+  "occupants": zod.number().int(),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']),
+  "rentDueDay": zod.number().int(),
+  "rules": zod.union([zod.string(),zod.null()]),
+  "conditions": zod.union([zod.string(),zod.null()]),
+  "expiresAt": zod.string(),
+  "status": zod.enum(['pending', 'accepted', 'declined', 'expired', 'withdrawn', 'superseded', 'changes_requested']),
+  "studentNote": zod.union([zod.string(),zod.null()]),
+  "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "createdAt": zod.string(),
+  "respondedAt": zod.union([zod.string(),zod.null()])
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.string(),
+  "text": zod.string(),
+  "subjectType": zod.string(),
+  "subjectId": zod.string().uuid(),
+  "listing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "createdAt": zod.string()
+})),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Owner: take back an offer nobody accepted yet
+ */
+export const WithdrawOfferResponse = zod.object({
+  "id": zod.string().uuid(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "moveInDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "occupants": zod.number().int(),
+  "budgetMonthly": zod.union([zod.number().int(),zod.null()]),
+  "livingWithRoommates": zod.boolean(),
+  "requirements": zod.union([zod.string(),zod.null()]),
+  "message": zod.union([zod.string(),zod.null()]),
+  "clarificationNote": zod.union([zod.string(),zod.null()]),
+  "clarificationReply": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['submitted', 'under_review', 'clarification_requested', 'offer_received', 'declined', 'withdrawn', 'expired', 'converted']),
+  "expiresAt": zod.string(),
+  "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "offers": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "applicationId": zod.string().uuid(),
+  "version": zod.number().int(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "depositAmount": zod.number().int(),
+  "startDate": zod.coerce.date(),
+  "endDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "includedUtilities": zod.array(zod.string()),
+  "additionalCharges": zod.array(zod.object({
+  "label": zod.string(),
+  "amount": zod.number().int()
+})),
+  "occupants": zod.number().int(),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']),
+  "rentDueDay": zod.number().int(),
+  "rules": zod.union([zod.string(),zod.null()]),
+  "conditions": zod.union([zod.string(),zod.null()]),
+  "expiresAt": zod.string(),
+  "status": zod.enum(['pending', 'accepted', 'declined', 'expired', 'withdrawn', 'superseded', 'changes_requested']),
+  "studentNote": zod.union([zod.string(),zod.null()]),
+  "contractId": zod.union([zod.string().uuid(),zod.null()]),
+  "createdAt": zod.string(),
+  "respondedAt": zod.union([zod.string(),zod.null()])
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.string(),
+  "text": zod.string(),
+  "subjectType": zod.string(),
+  "subjectId": zod.string().uuid(),
+  "listing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "createdAt": zod.string()
+})),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Your rental agreements, newest first
  */
 export const GetContractsResponseItem = zod.object({
   "id": zod.string().uuid(),
   "applicationId": zod.string().uuid(),
+  "offerId": zod.union([zod.string().uuid(),zod.null()]),
+  "referenceNo": zod.union([zod.string(),zod.null()]),
+  "version": zod.number().int(),
   "listing": zod.object({
   "id": zod.string().uuid(),
   "title": zod.string(),
@@ -1867,85 +2441,33 @@ export const GetContractsResponseItem = zod.object({
   "endDate": zod.coerce.date(),
   "leaseMonths": zod.number().int(),
   "rentDueDay": zod.number().int(),
+  "occupants": zod.number().int(),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']),
   "terms": zod.string(),
   "status": zod.enum(['pending_signature', 'active', 'cancelled', 'ended']),
   "ownerSignature": zod.union([zod.string(),zod.null()]),
   "ownerSignedAt": zod.union([zod.string(),zod.null()]),
   "studentSignature": zod.union([zod.string(),zod.null()]),
   "studentSignedAt": zod.union([zod.string(),zod.null()]),
+  "acknowledgments": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "version": zod.number().int(),
+  "acknowledgedAt": zod.string()
+})),
   "createdAt": zod.string()
 })
 export const GetContractsResponse = zod.array(GetContractsResponseItem)
 
 
 /**
- * @summary Owner: draft a rental contract from an accepted application
- */
-export const createContractBodyLeaseMonthsOneMax = 36;
-
-export const createContractBodyDepositAmountOneMin = 0;
-export const createContractBodyDepositAmountOneMax = 1000000000;
-
-export const createContractBodyRentDueDayDefault = 1;
-export const createContractBodyRentDueDayMax = 28;
-
-export const createContractBodyExtraTermsOneMax = 1000;
-
-
-
-export const CreateContractBody = zod.object({
-  "applicationId": zod.string().uuid(),
-  "startDate": zod.union([zod.coerce.date(),zod.null()]).optional(),
-  "leaseMonths": zod.union([zod.number().int().min(1).max(createContractBodyLeaseMonthsOneMax),zod.null()]).optional(),
-  "depositAmount": zod.union([zod.number().int().min(createContractBodyDepositAmountOneMin).max(createContractBodyDepositAmountOneMax),zod.null()]).optional(),
-  "rentDueDay": zod.number().int().min(1).max(createContractBodyRentDueDayMax).default(createContractBodyRentDueDayDefault),
-  "extraTerms": zod.union([zod.string().max(createContractBodyExtraTermsOneMax),zod.null()]).optional()
-})
-
-export const CreateContractResponse = zod.object({
-  "id": zod.string().uuid(),
-  "applicationId": zod.string().uuid(),
-  "listing": zod.object({
-  "id": zod.string().uuid(),
-  "title": zod.string(),
-  "coverPhotoUrl": zod.string().nullable(),
-  "rentAmount": zod.number().int(),
-  "currency": zod.enum(['IQD', 'USD']),
-  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
-}),
-  "owner": zod.object({
-  "id": zod.string().uuid(),
-  "fullName": zod.string(),
-  "role": zod.enum(['student', 'owner', 'admin'])
-}),
-  "student": zod.object({
-  "id": zod.string().uuid(),
-  "fullName": zod.string(),
-  "role": zod.enum(['student', 'owner', 'admin'])
-}),
-  "rentAmount": zod.number().int(),
-  "currency": zod.enum(['IQD', 'USD']),
-  "depositAmount": zod.number().int(),
-  "startDate": zod.coerce.date(),
-  "endDate": zod.coerce.date(),
-  "leaseMonths": zod.number().int(),
-  "rentDueDay": zod.number().int(),
-  "terms": zod.string(),
-  "status": zod.enum(['pending_signature', 'active', 'cancelled', 'ended']),
-  "ownerSignature": zod.union([zod.string(),zod.null()]),
-  "ownerSignedAt": zod.union([zod.string(),zod.null()]),
-  "studentSignature": zod.union([zod.string(),zod.null()]),
-  "studentSignedAt": zod.union([zod.string(),zod.null()]),
-  "createdAt": zod.string()
-})
-
-
-/**
- * @summary One contract
+ * @summary One rental agreement
  */
 export const GetContractResponse = zod.object({
   "id": zod.string().uuid(),
   "applicationId": zod.string().uuid(),
+  "offerId": zod.union([zod.string().uuid(),zod.null()]),
+  "referenceNo": zod.union([zod.string(),zod.null()]),
+  "version": zod.number().int(),
   "listing": zod.object({
   "id": zod.string().uuid(),
   "title": zod.string(),
@@ -1971,31 +2493,43 @@ export const GetContractResponse = zod.object({
   "endDate": zod.coerce.date(),
   "leaseMonths": zod.number().int(),
   "rentDueDay": zod.number().int(),
+  "occupants": zod.number().int(),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']),
   "terms": zod.string(),
   "status": zod.enum(['pending_signature', 'active', 'cancelled', 'ended']),
   "ownerSignature": zod.union([zod.string(),zod.null()]),
   "ownerSignedAt": zod.union([zod.string(),zod.null()]),
   "studentSignature": zod.union([zod.string(),zod.null()]),
   "studentSignedAt": zod.union([zod.string(),zod.null()]),
+  "acknowledgments": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "version": zod.number().int(),
+  "acknowledgedAt": zod.string()
+})),
   "createdAt": zod.string()
 })
 
 
 /**
- * @summary Sign a contract with your name
+ * @summary Acknowledge a specific version of the agreed terms
  */
 export const signContractBodySignatureNameMin = 2;
 export const signContractBodySignatureNameMax = 120;
 
 
 
+
 export const SignContractBody = zod.object({
-  "signatureName": zod.string().min(signContractBodySignatureNameMin).max(signContractBodySignatureNameMax)
+  "signatureName": zod.string().min(signContractBodySignatureNameMin).max(signContractBodySignatureNameMax),
+  "version": zod.number().int().min(1)
 })
 
 export const SignContractResponse = zod.object({
   "id": zod.string().uuid(),
   "applicationId": zod.string().uuid(),
+  "offerId": zod.union([zod.string().uuid(),zod.null()]),
+  "referenceNo": zod.union([zod.string(),zod.null()]),
+  "version": zod.number().int(),
   "listing": zod.object({
   "id": zod.string().uuid(),
   "title": zod.string(),
@@ -2021,22 +2555,105 @@ export const SignContractResponse = zod.object({
   "endDate": zod.coerce.date(),
   "leaseMonths": zod.number().int(),
   "rentDueDay": zod.number().int(),
+  "occupants": zod.number().int(),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']),
   "terms": zod.string(),
   "status": zod.enum(['pending_signature', 'active', 'cancelled', 'ended']),
   "ownerSignature": zod.union([zod.string(),zod.null()]),
   "ownerSignedAt": zod.union([zod.string(),zod.null()]),
   "studentSignature": zod.union([zod.string(),zod.null()]),
   "studentSignedAt": zod.union([zod.string(),zod.null()]),
+  "acknowledgments": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "version": zod.number().int(),
+  "acknowledgedAt": zod.string()
+})),
   "createdAt": zod.string()
 })
 
 
 /**
- * @summary Cancel a contract that nobody has fully signed yet
+ * @summary Owner: change the terms before both sides acknowledged (creates a new version)
+ */
+export const reviseContractBodyRentAmountOneMax = 1000000000;
+
+export const reviseContractBodyDepositAmountOneMin = 0;
+export const reviseContractBodyDepositAmountOneMax = 1000000000;
+
+export const reviseContractBodyLeaseMonthsOneMax = 60;
+
+export const reviseContractBodyRulesOneMax = 2000;
+
+export const reviseContractBodyConditionsOneMax = 2000;
+
+
+
+export const ReviseContractBody = zod.object({
+  "rentAmount": zod.union([zod.number().int().min(1).max(reviseContractBodyRentAmountOneMax),zod.null()]).optional(),
+  "depositAmount": zod.union([zod.number().int().min(reviseContractBodyDepositAmountOneMin).max(reviseContractBodyDepositAmountOneMax),zod.null()]).optional(),
+  "startDate": zod.union([zod.coerce.date(),zod.null()]).optional(),
+  "leaseMonths": zod.union([zod.number().int().min(1).max(reviseContractBodyLeaseMonthsOneMax),zod.null()]).optional(),
+  "rules": zod.union([zod.string().max(reviseContractBodyRulesOneMax),zod.null()]).optional(),
+  "conditions": zod.union([zod.string().max(reviseContractBodyConditionsOneMax),zod.null()]).optional()
+})
+
+export const ReviseContractResponse = zod.object({
+  "id": zod.string().uuid(),
+  "applicationId": zod.string().uuid(),
+  "offerId": zod.union([zod.string().uuid(),zod.null()]),
+  "referenceNo": zod.union([zod.string(),zod.null()]),
+  "version": zod.number().int(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "depositAmount": zod.number().int(),
+  "startDate": zod.coerce.date(),
+  "endDate": zod.coerce.date(),
+  "leaseMonths": zod.number().int(),
+  "rentDueDay": zod.number().int(),
+  "occupants": zod.number().int(),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']),
+  "terms": zod.string(),
+  "status": zod.enum(['pending_signature', 'active', 'cancelled', 'ended']),
+  "ownerSignature": zod.union([zod.string(),zod.null()]),
+  "ownerSignedAt": zod.union([zod.string(),zod.null()]),
+  "studentSignature": zod.union([zod.string(),zod.null()]),
+  "studentSignedAt": zod.union([zod.string(),zod.null()]),
+  "acknowledgments": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "version": zod.number().int(),
+  "acknowledgedAt": zod.string()
+})),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Cancel an agreement that is not fully acknowledged yet
  */
 export const CancelContractResponse = zod.object({
   "id": zod.string().uuid(),
   "applicationId": zod.string().uuid(),
+  "offerId": zod.union([zod.string().uuid(),zod.null()]),
+  "referenceNo": zod.union([zod.string(),zod.null()]),
+  "version": zod.number().int(),
   "listing": zod.object({
   "id": zod.string().uuid(),
   "title": zod.string(),
@@ -2062,22 +2679,32 @@ export const CancelContractResponse = zod.object({
   "endDate": zod.coerce.date(),
   "leaseMonths": zod.number().int(),
   "rentDueDay": zod.number().int(),
+  "occupants": zod.number().int(),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']),
   "terms": zod.string(),
   "status": zod.enum(['pending_signature', 'active', 'cancelled', 'ended']),
   "ownerSignature": zod.union([zod.string(),zod.null()]),
   "ownerSignedAt": zod.union([zod.string(),zod.null()]),
   "studentSignature": zod.union([zod.string(),zod.null()]),
   "studentSignedAt": zod.union([zod.string(),zod.null()]),
+  "acknowledgments": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "version": zod.number().int(),
+  "acknowledgedAt": zod.string()
+})),
   "createdAt": zod.string()
 })
 
 
 /**
- * @summary Owner: end an active lease (the tenant moves out)
+ * @summary Owner: end an active rental (the tenant moves out)
  */
 export const EndContractResponse = zod.object({
   "id": zod.string().uuid(),
   "applicationId": zod.string().uuid(),
+  "offerId": zod.union([zod.string().uuid(),zod.null()]),
+  "referenceNo": zod.union([zod.string(),zod.null()]),
+  "version": zod.number().int(),
   "listing": zod.object({
   "id": zod.string().uuid(),
   "title": zod.string(),
@@ -2103,23 +2730,66 @@ export const EndContractResponse = zod.object({
   "endDate": zod.coerce.date(),
   "leaseMonths": zod.number().int(),
   "rentDueDay": zod.number().int(),
+  "occupants": zod.number().int(),
+  "paymentFrequency": zod.enum(['monthly', 'quarterly']),
   "terms": zod.string(),
   "status": zod.enum(['pending_signature', 'active', 'cancelled', 'ended']),
   "ownerSignature": zod.union([zod.string(),zod.null()]),
   "ownerSignedAt": zod.union([zod.string(),zod.null()]),
   "studentSignature": zod.union([zod.string(),zod.null()]),
   "studentSignedAt": zod.union([zod.string(),zod.null()]),
+  "acknowledgments": zod.array(zod.object({
+  "userId": zod.string().uuid(),
+  "version": zod.number().int(),
+  "acknowledgedAt": zod.string()
+})),
   "createdAt": zod.string()
 })
 
 
 /**
- * @summary The deposit and monthly rent schedule of a contract
+ * @summary Download the rental record as a PDF
+ */
+export const GetContractPdfResponse = zod.unknown()
+
+
+/**
+ * @summary Move-in tasks of a confirmed rental
+ */
+export const GetMoveInChecklistResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "key": zod.string(),
+  "label": zod.string(),
+  "responsible": zod.enum(['student', 'owner', 'either']),
+  "done": zod.boolean(),
+  "doneAt": zod.union([zod.string(),zod.null()]),
+  "doneByName": zod.union([zod.string(),zod.null()])
+})
+export const GetMoveInChecklistResponse = zod.array(GetMoveInChecklistResponseItem)
+
+
+/**
+ * @summary Tick or untick a move-in task
+ */
+export const ToggleMoveInItemResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "key": zod.string(),
+  "label": zod.string(),
+  "responsible": zod.enum(['student', 'owner', 'either']),
+  "done": zod.boolean(),
+  "doneAt": zod.union([zod.string(),zod.null()]),
+  "doneByName": zod.union([zod.string(),zod.null()])
+})
+export const ToggleMoveInItemResponse = zod.array(ToggleMoveInItemResponseItem)
+
+
+/**
+ * @summary The deposit and rent schedule of an agreement
  */
 export const GetContractPaymentsResponseItem = zod.object({
   "id": zod.string().uuid(),
   "contractId": zod.string().uuid(),
-  "kind": zod.enum(['deposit', 'rent']),
+  "kind": zod.enum(['deposit', 'rent', 'other']),
   "label": zod.string(),
   "amount": zod.number().int(),
   "currency": zod.enum(['IQD', 'USD']),
@@ -2136,7 +2806,42 @@ export const GetContractPaymentsResponse = zod.array(GetContractPaymentsResponse
 
 
 /**
- * @summary Tenant: say you paid (the owner then confirms)
+ * @summary Owner: add a payment to the schedule (e.g. a repair or a late fee)
+ */
+export const createPaymentBodyKindDefault = `other`;
+export const createPaymentBodyLabelMax = 80;
+
+export const createPaymentBodyAmountMax = 1000000000;
+
+
+
+export const CreatePaymentBody = zod.object({
+  "kind": zod.enum(['deposit', 'rent', 'other']).default(createPaymentBodyKindDefault),
+  "label": zod.string().min(1).max(createPaymentBodyLabelMax),
+  "amount": zod.number().int().min(1).max(createPaymentBodyAmountMax),
+  "dueDate": zod.coerce.date()
+})
+
+export const CreatePaymentResponse = zod.object({
+  "id": zod.string().uuid(),
+  "contractId": zod.string().uuid(),
+  "kind": zod.enum(['deposit', 'rent', 'other']),
+  "label": zod.string(),
+  "amount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "dueDate": zod.coerce.date(),
+  "status": zod.enum(['due', 'reported', 'paid']),
+  "overdue": zod.boolean(),
+  "method": zod.union([zod.enum(['cash', 'bank_transfer', 'mobile_wallet', 'other']),zod.null()]),
+  "note": zod.union([zod.string(),zod.null()]),
+  "reportedAt": zod.union([zod.string(),zod.null()]),
+  "paidAt": zod.union([zod.string(),zod.null()]),
+  "receiptNo": zod.union([zod.string(),zod.null()])
+})
+
+
+/**
+ * @summary Tenant: say you paid outside Sakan (the owner then confirms)
  */
 export const reportPaymentBodyNoteOneMax = 300;
 
@@ -2150,7 +2855,7 @@ export const ReportPaymentBody = zod.object({
 export const ReportPaymentResponse = zod.object({
   "id": zod.string().uuid(),
   "contractId": zod.string().uuid(),
-  "kind": zod.enum(['deposit', 'rent']),
+  "kind": zod.enum(['deposit', 'rent', 'other']),
   "label": zod.string(),
   "amount": zod.number().int(),
   "currency": zod.enum(['IQD', 'USD']),
@@ -2171,7 +2876,7 @@ export const ReportPaymentResponse = zod.object({
 export const ConfirmPaymentResponse = zod.object({
   "id": zod.string().uuid(),
   "contractId": zod.string().uuid(),
-  "kind": zod.enum(['deposit', 'rent']),
+  "kind": zod.enum(['deposit', 'rent', 'other']),
   "label": zod.string(),
   "amount": zod.number().int(),
   "currency": zod.enum(['IQD', 'USD']),
@@ -2277,9 +2982,842 @@ export const GetRentalCountsResponse = zod.object({
 
 
 /**
+ * @summary My weekly availability (owner viewing hours, or student classes), blocked dates and settings
+ */
+export const GetMyAvailabilityResponse = zod.object({
+  "rules": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.enum(['available', 'busy']),
+  "weekday": zod.number().int(),
+  "startTime": zod.string(),
+  "endTime": zod.string(),
+  "listingId": zod.union([zod.string().uuid(),zod.null()]),
+  "label": zod.union([zod.string(),zod.null()])
+})),
+  "exceptions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "day": zod.coerce.date(),
+  "startTime": zod.union([zod.string(),zod.null()]),
+  "endTime": zod.union([zod.string(),zod.null()]),
+  "note": zod.union([zod.string(),zod.null()])
+})),
+  "settings": zod.object({
+  "slotMinutes": zod.number().int(),
+  "bufferMinutes": zod.number().int(),
+  "autoConfirm": zod.boolean(),
+  "minNoticeHours": zod.number().int(),
+  "horizonDays": zod.number().int()
+})
+})
+
+
+/**
+ * @summary Replace my weekly availability with this list
+ */
+export const replaceMyAvailabilityBodyRulesItemKindDefault = `available`;
+export const replaceMyAvailabilityBodyRulesItemWeekdayMin = 0;
+export const replaceMyAvailabilityBodyRulesItemWeekdayMax = 6;
+
+export const replaceMyAvailabilityBodyRulesItemStartTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const replaceMyAvailabilityBodyRulesItemEndTimeRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const replaceMyAvailabilityBodyRulesItemLabelOneMax = 80;
+
+export const replaceMyAvailabilityBodyRulesMax = 60;
+
+
+
+export const ReplaceMyAvailabilityBody = zod.object({
+  "rules": zod.array(zod.object({
+  "kind": zod.enum(['available', 'busy']).default(replaceMyAvailabilityBodyRulesItemKindDefault),
+  "weekday": zod.number().int().min(replaceMyAvailabilityBodyRulesItemWeekdayMin).max(replaceMyAvailabilityBodyRulesItemWeekdayMax),
+  "startTime": zod.string().regex(replaceMyAvailabilityBodyRulesItemStartTimeRegExp),
+  "endTime": zod.string().regex(replaceMyAvailabilityBodyRulesItemEndTimeRegExp),
+  "listingId": zod.union([zod.string().uuid(),zod.null()]).optional(),
+  "label": zod.union([zod.string().max(replaceMyAvailabilityBodyRulesItemLabelOneMax),zod.null()]).optional()
+})).max(replaceMyAvailabilityBodyRulesMax)
+})
+
+export const ReplaceMyAvailabilityResponse = zod.object({
+  "rules": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.enum(['available', 'busy']),
+  "weekday": zod.number().int(),
+  "startTime": zod.string(),
+  "endTime": zod.string(),
+  "listingId": zod.union([zod.string().uuid(),zod.null()]),
+  "label": zod.union([zod.string(),zod.null()])
+})),
+  "exceptions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "day": zod.coerce.date(),
+  "startTime": zod.union([zod.string(),zod.null()]),
+  "endTime": zod.union([zod.string(),zod.null()]),
+  "note": zod.union([zod.string(),zod.null()])
+})),
+  "settings": zod.object({
+  "slotMinutes": zod.number().int(),
+  "bufferMinutes": zod.number().int(),
+  "autoConfirm": zod.boolean(),
+  "minNoticeHours": zod.number().int(),
+  "horizonDays": zod.number().int()
+})
+})
+
+
+/**
+ * @summary Block a date (or part of a date)
+ */
+export const addAvailabilityExceptionBodyStartTimeOneRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const addAvailabilityExceptionBodyEndTimeOneRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const addAvailabilityExceptionBodyNoteOneMax = 120;
+
+
+
+export const AddAvailabilityExceptionBody = zod.object({
+  "day": zod.coerce.date(),
+  "startTime": zod.union([zod.string().regex(addAvailabilityExceptionBodyStartTimeOneRegExp),zod.null()]).optional(),
+  "endTime": zod.union([zod.string().regex(addAvailabilityExceptionBodyEndTimeOneRegExp),zod.null()]).optional(),
+  "note": zod.union([zod.string().max(addAvailabilityExceptionBodyNoteOneMax),zod.null()]).optional()
+})
+
+export const AddAvailabilityExceptionResponse = zod.object({
+  "rules": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.enum(['available', 'busy']),
+  "weekday": zod.number().int(),
+  "startTime": zod.string(),
+  "endTime": zod.string(),
+  "listingId": zod.union([zod.string().uuid(),zod.null()]),
+  "label": zod.union([zod.string(),zod.null()])
+})),
+  "exceptions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "day": zod.coerce.date(),
+  "startTime": zod.union([zod.string(),zod.null()]),
+  "endTime": zod.union([zod.string(),zod.null()]),
+  "note": zod.union([zod.string(),zod.null()])
+})),
+  "settings": zod.object({
+  "slotMinutes": zod.number().int(),
+  "bufferMinutes": zod.number().int(),
+  "autoConfirm": zod.boolean(),
+  "minNoticeHours": zod.number().int(),
+  "horizonDays": zod.number().int()
+})
+})
+
+
+/**
+ * @summary Remove a blocked date
+ */
+export const DeleteAvailabilityExceptionResponse = zod.object({
+  "rules": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.enum(['available', 'busy']),
+  "weekday": zod.number().int(),
+  "startTime": zod.string(),
+  "endTime": zod.string(),
+  "listingId": zod.union([zod.string().uuid(),zod.null()]),
+  "label": zod.union([zod.string(),zod.null()])
+})),
+  "exceptions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "day": zod.coerce.date(),
+  "startTime": zod.union([zod.string(),zod.null()]),
+  "endTime": zod.union([zod.string(),zod.null()]),
+  "note": zod.union([zod.string(),zod.null()])
+})),
+  "settings": zod.object({
+  "slotMinutes": zod.number().int(),
+  "bufferMinutes": zod.number().int(),
+  "autoConfirm": zod.boolean(),
+  "minNoticeHours": zod.number().int(),
+  "horizonDays": zod.number().int()
+})
+})
+
+
+/**
+ * @summary Owner: slot length, buffer, notice and whether bookings need approval
+ */
+export const updateViewingSettingsBodySlotMinutesMin = 15;
+export const updateViewingSettingsBodySlotMinutesMax = 180;
+
+export const updateViewingSettingsBodyBufferMinutesDefault = 0;
+export const updateViewingSettingsBodyBufferMinutesMin = 0;
+export const updateViewingSettingsBodyBufferMinutesMax = 120;
+
+export const updateViewingSettingsBodyAutoConfirmDefault = false;
+export const updateViewingSettingsBodyMinNoticeHoursDefault = 2;
+export const updateViewingSettingsBodyMinNoticeHoursMin = 0;
+export const updateViewingSettingsBodyMinNoticeHoursMax = 168;
+
+export const updateViewingSettingsBodyHorizonDaysDefault = 21;
+export const updateViewingSettingsBodyHorizonDaysMax = 60;
+
+
+
+export const UpdateViewingSettingsBody = zod.object({
+  "slotMinutes": zod.number().int().min(updateViewingSettingsBodySlotMinutesMin).max(updateViewingSettingsBodySlotMinutesMax),
+  "bufferMinutes": zod.number().int().min(updateViewingSettingsBodyBufferMinutesMin).max(updateViewingSettingsBodyBufferMinutesMax).default(updateViewingSettingsBodyBufferMinutesDefault),
+  "autoConfirm": zod.boolean().default(updateViewingSettingsBodyAutoConfirmDefault),
+  "minNoticeHours": zod.number().int().min(updateViewingSettingsBodyMinNoticeHoursMin).max(updateViewingSettingsBodyMinNoticeHoursMax).default(updateViewingSettingsBodyMinNoticeHoursDefault),
+  "horizonDays": zod.number().int().min(1).max(updateViewingSettingsBodyHorizonDaysMax).default(updateViewingSettingsBodyHorizonDaysDefault)
+})
+
+export const UpdateViewingSettingsResponse = zod.object({
+  "slotMinutes": zod.number().int(),
+  "bufferMinutes": zod.number().int(),
+  "autoConfirm": zod.boolean(),
+  "minNoticeHours": zod.number().int(),
+  "horizonDays": zod.number().int()
+})
+
+
+/**
+ * @summary Times when this home can be viewed (matched with my own schedule if I set one)
+ */
+export const GetViewingSlotsResponse = zod.object({
+  "slots": zod.array(zod.object({
+  "startsAt": zod.string(),
+  "endsAt": zod.string()
+})),
+  "ownerHasAvailability": zod.boolean(),
+  "studentScheduleUsed": zod.boolean(),
+  "slotMinutes": zod.number().int(),
+  "autoConfirm": zod.boolean(),
+  "timezone": zod.string()
+})
+
+
+/**
+ * @summary Viewings you requested or received, soonest first
+ */
+export const GetViewingsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "scheduledAt": zod.string(),
+  "endsAt": zod.string(),
+  "proposedAt": zod.union([zod.string(),zod.null()]),
+  "proposedById": zod.union([zod.string().uuid(),zod.null()]),
+  "mode": zod.enum(['in_person', 'video']),
+  "note": zod.union([zod.string(),zod.null()]),
+  "ownerNote": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['pending', 'confirmed', 'reschedule_requested', 'declined', 'cancelled', 'completed', 'no_show']),
+  "createdAt": zod.string()
+})
+export const GetViewingsResponse = zod.array(GetViewingsResponseItem)
+
+
+/**
+ * @summary Book a viewing at one of the offered times
+ */
+export const requestViewingBodyModeDefault = `in_person`;
+export const requestViewingBodyNoteOneMax = 500;
+
+
+
+export const RequestViewingBody = zod.object({
+  "listingId": zod.string().uuid(),
+  "scheduledAt": zod.coerce.date(),
+  "mode": zod.enum(['in_person', 'video']).default(requestViewingBodyModeDefault),
+  "note": zod.union([zod.string().max(requestViewingBodyNoteOneMax),zod.null()]).optional()
+})
+
+export const RequestViewingResponse = zod.object({
+  "id": zod.string().uuid(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "scheduledAt": zod.string(),
+  "endsAt": zod.string(),
+  "proposedAt": zod.union([zod.string(),zod.null()]),
+  "proposedById": zod.union([zod.string().uuid(),zod.null()]),
+  "mode": zod.enum(['in_person', 'video']),
+  "note": zod.union([zod.string(),zod.null()]),
+  "ownerNote": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['pending', 'confirmed', 'reschedule_requested', 'declined', 'cancelled', 'completed', 'no_show']),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Owner: confirm or decline a viewing request
+ */
+export const respondToViewingBodyNoteOneMax = 500;
+
+
+
+export const RespondToViewingBody = zod.object({
+  "action": zod.enum(['confirm', 'decline']),
+  "note": zod.union([zod.string().max(respondToViewingBodyNoteOneMax),zod.null()]).optional()
+})
+
+export const RespondToViewingResponse = zod.object({
+  "id": zod.string().uuid(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "scheduledAt": zod.string(),
+  "endsAt": zod.string(),
+  "proposedAt": zod.union([zod.string(),zod.null()]),
+  "proposedById": zod.union([zod.string().uuid(),zod.null()]),
+  "mode": zod.enum(['in_person', 'video']),
+  "note": zod.union([zod.string(),zod.null()]),
+  "ownerNote": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['pending', 'confirmed', 'reschedule_requested', 'declined', 'cancelled', 'completed', 'no_show']),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Cancel a viewing
+ */
+export const CancelViewingResponse = zod.object({
+  "id": zod.string().uuid(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "scheduledAt": zod.string(),
+  "endsAt": zod.string(),
+  "proposedAt": zod.union([zod.string(),zod.null()]),
+  "proposedById": zod.union([zod.string().uuid(),zod.null()]),
+  "mode": zod.enum(['in_person', 'video']),
+  "note": zod.union([zod.string(),zod.null()]),
+  "ownerNote": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['pending', 'confirmed', 'reschedule_requested', 'declined', 'cancelled', 'completed', 'no_show']),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Times that work for BOTH people if this viewing is moved
+ */
+export const GetRescheduleSlotsResponse = zod.object({
+  "slots": zod.array(zod.object({
+  "startsAt": zod.string(),
+  "endsAt": zod.string()
+})),
+  "ownerHasAvailability": zod.boolean(),
+  "studentScheduleUsed": zod.boolean(),
+  "slotMinutes": zod.number().int(),
+  "autoConfirm": zod.boolean(),
+  "timezone": zod.string()
+})
+
+
+/**
+ * @summary Ask to move a confirmed viewing (the other person must accept)
+ */
+export const requestViewingRescheduleBodyNoteOneMax = 500;
+
+
+
+export const RequestViewingRescheduleBody = zod.object({
+  "scheduledAt": zod.coerce.date(),
+  "note": zod.union([zod.string().max(requestViewingRescheduleBodyNoteOneMax),zod.null()]).optional()
+})
+
+export const RequestViewingRescheduleResponse = zod.object({
+  "id": zod.string().uuid(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "scheduledAt": zod.string(),
+  "endsAt": zod.string(),
+  "proposedAt": zod.union([zod.string(),zod.null()]),
+  "proposedById": zod.union([zod.string().uuid(),zod.null()]),
+  "mode": zod.enum(['in_person', 'video']),
+  "note": zod.union([zod.string(),zod.null()]),
+  "ownerNote": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['pending', 'confirmed', 'reschedule_requested', 'declined', 'cancelled', 'completed', 'no_show']),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Accept or decline the other person's proposed new time
+ */
+export const RespondToViewingRescheduleBody = zod.object({
+  "accept": zod.boolean()
+})
+
+export const RespondToViewingRescheduleResponse = zod.object({
+  "id": zod.string().uuid(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "scheduledAt": zod.string(),
+  "endsAt": zod.string(),
+  "proposedAt": zod.union([zod.string(),zod.null()]),
+  "proposedById": zod.union([zod.string().uuid(),zod.null()]),
+  "mode": zod.enum(['in_person', 'video']),
+  "note": zod.union([zod.string(),zod.null()]),
+  "ownerNote": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['pending', 'confirmed', 'reschedule_requested', 'declined', 'cancelled', 'completed', 'no_show']),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Owner: mark a viewing as done
+ */
+export const CompleteViewingResponse = zod.object({
+  "id": zod.string().uuid(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "scheduledAt": zod.string(),
+  "endsAt": zod.string(),
+  "proposedAt": zod.union([zod.string(),zod.null()]),
+  "proposedById": zod.union([zod.string().uuid(),zod.null()]),
+  "mode": zod.enum(['in_person', 'video']),
+  "note": zod.union([zod.string(),zod.null()]),
+  "ownerNote": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['pending', 'confirmed', 'reschedule_requested', 'declined', 'cancelled', 'completed', 'no_show']),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary Owner: the student did not come to a confirmed viewing
+ */
+export const MarkViewingNoShowResponse = zod.object({
+  "id": zod.string().uuid(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "scheduledAt": zod.string(),
+  "endsAt": zod.string(),
+  "proposedAt": zod.union([zod.string(),zod.null()]),
+  "proposedById": zod.union([zod.string().uuid(),zod.null()]),
+  "mode": zod.enum(['in_person', 'video']),
+  "note": zod.union([zod.string(),zod.null()]),
+  "ownerNote": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['pending', 'confirmed', 'reschedule_requested', 'declined', 'cancelled', 'completed', 'no_show']),
+  "createdAt": zod.string()
+})
+
+
+/**
+ * @summary A confirmed viewing as a calendar file (.ics)
+ */
+export const GetViewingCalendarResponse = zod.unknown()
+
+
+/**
+ * @summary My notifications, newest first
+ */
+export const getNotificationsQueryLimitDefault = 50;
+export const getNotificationsQueryLimitMax = 100;
+
+
+
+export const GetNotificationsQueryParams = zod.object({
+  "limit": zod.coerce.number().int().min(1).max(getNotificationsQueryLimitMax).default(getNotificationsQueryLimitDefault)
+})
+
+export const GetNotificationsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.string(),
+  "title": zod.string(),
+  "body": zod.union([zod.string(),zod.null()]),
+  "link": zod.union([zod.string(),zod.null()]),
+  "read": zod.boolean(),
+  "createdAt": zod.string()
+})),
+  "unreadCount": zod.number().int()
+})
+
+
+/**
+ * @summary How many notifications are unread
+ */
+export const GetUnreadNotificationCountResponse = zod.object({
+  "count": zod.number().int()
+})
+
+
+/**
+ * @summary Mark every notification as read
+ */
+export const MarkAllNotificationsReadResponse = zod.void()
+
+
+/**
+ * @summary Mark one notification as read
+ */
+export const MarkNotificationReadResponse = zod.void()
+
+
+/**
+ * @summary My rental timeline, newest first
+ */
+export const getActivityQueryLimitDefault = 100;
+export const getActivityQueryLimitMax = 200;
+
+
+
+export const GetActivityQueryParams = zod.object({
+  "limit": zod.coerce.number().int().min(1).max(getActivityQueryLimitMax).default(getActivityQueryLimitDefault)
+})
+
+export const GetActivityResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "kind": zod.string(),
+  "text": zod.string(),
+  "subjectType": zod.string(),
+  "subjectId": zod.string().uuid(),
+  "listing": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),zod.null()]),
+  "createdAt": zod.string()
+})
+export const GetActivityResponse = zod.array(GetActivityResponseItem)
+
+
+/**
+ * @summary What is waiting for me, plus summaries
+ */
+export const GetDashboardResponse = zod.object({
+  "role": zod.enum(['student', 'owner', 'admin']),
+  "counts": zod.object({
+  "pendingViewingRequests": zod.number().int(),
+  "upcomingViewings": zod.number().int(),
+  "openApplications": zod.number().int(),
+  "pendingOffers": zod.number().int(),
+  "activeRentals": zod.number().int(),
+  "savedProperties": zod.number().int(),
+  "activeListings": zod.number().int(),
+  "rentedListings": zod.number().int(),
+  "unreadNotifications": zod.number().int()
+}),
+  "nextActions": zod.array(zod.object({
+  "kind": zod.string(),
+  "title": zod.string(),
+  "subtitle": zod.union([zod.string(),zod.null()]),
+  "link": zod.string()
+})),
+  "upcomingViewings": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "student": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin'])
+}),
+  "scheduledAt": zod.string(),
+  "endsAt": zod.string(),
+  "proposedAt": zod.union([zod.string(),zod.null()]),
+  "proposedById": zod.union([zod.string().uuid(),zod.null()]),
+  "mode": zod.enum(['in_person', 'video']),
+  "note": zod.union([zod.string(),zod.null()]),
+  "ownerNote": zod.union([zod.string(),zod.null()]),
+  "status": zod.enum(['pending', 'confirmed', 'reschedule_requested', 'declined', 'cancelled', 'completed', 'no_show']),
+  "createdAt": zod.string()
+})),
+  "properties": zod.array(zod.object({
+  "listing": zod.object({
+  "id": zod.string().uuid(),
+  "title": zod.string(),
+  "coverPhotoUrl": zod.string().nullable(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed'])
+}),
+  "occupiedPlaces": zod.number().int(),
+  "capacity": zod.number().int(),
+  "openApplications": zod.number().int(),
+  "upcomingViewings": zod.number().int()
+}))
+})
+
+
+/**
+ * @summary My saved homes, newest saved first
+ */
+export const GetFavoritesResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "type": zod.enum(['apartment', 'private_room', 'shared_room']),
+  "title": zod.string(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "bedrooms": zod.number().int(),
+  "bathrooms": zod.number().int(),
+  "furnished": zod.enum(['yes', 'no', 'partial']),
+  "maxOccupants": zod.number().int(),
+  "genderPreference": zod.enum(['male', 'female', 'any']),
+  "neighborhood": zod.object({
+  "id": zod.number().int(),
+  "nameEn": zod.string(),
+  "nameCkb": zod.string(),
+  "nameAr": zod.string()
+}),
+  "coverPhotoUrl": zod.string().nullable(),
+  "distanceKm": zod.number().nullable().describe('Distance to the requested (search) or the viewer\'s (detail) university'),
+  "location": zod.object({
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
+}),
+  "availableFrom": zod.coerce.date(),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
+  "lastConfirmedAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date()
+})
+export const GetFavoritesResponse = zod.array(GetFavoritesResponseItem)
+
+
+/**
+ * @summary Save a home to my shortlist
+ */
+export const SaveListingResponse = zod.void()
+
+
+/**
+ * @summary Remove a home from my shortlist
+ */
+export const UnsaveListingResponse = zod.void()
+
+
+/**
+ * @summary Full details of 2 or 3 homes for a side-by-side comparison
+ */
+export const CompareListingsQueryParams = zod.object({
+  "ids": zod.coerce.string().describe('Comma-separated listing ids (2 or 3)')
+})
+
+export const CompareListingsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "type": zod.enum(['apartment', 'private_room', 'shared_room']),
+  "title": zod.string(),
+  "rentAmount": zod.number().int(),
+  "currency": zod.enum(['IQD', 'USD']),
+  "bedrooms": zod.number().int(),
+  "bathrooms": zod.number().int(),
+  "furnished": zod.enum(['yes', 'no', 'partial']),
+  "maxOccupants": zod.number().int(),
+  "genderPreference": zod.enum(['male', 'female', 'any']),
+  "neighborhood": zod.object({
+  "id": zod.number().int(),
+  "nameEn": zod.string(),
+  "nameCkb": zod.string(),
+  "nameAr": zod.string()
+}),
+  "coverPhotoUrl": zod.union([zod.string(),zod.null()]),
+  "distanceKm": zod.union([zod.number(),zod.null()]),
+  "location": zod.object({
+  "lat": zod.number(),
+  "lng": zod.number(),
+  "approximate": zod.boolean().describe('True when this is the neighborhood centre, not the exact address')
+}),
+  "availableFrom": zod.coerce.date(),
+  "status": zod.enum(['active', 'rented', 'hidden', 'removed']),
+  "lastConfirmedAt": zod.string(),
+  "createdAt": zod.string(),
+  "description": zod.string(),
+  "billsIncluded": zod.array(zod.string()),
+  "deposit": zod.union([zod.number().int(),zod.null()]),
+  "floor": zod.union([zod.number().int(),zod.null()]),
+  "amenities": zod.array(zod.string()),
+  "addressText": zod.string(),
+  "showExactLocation": zod.boolean(),
+  "minRentalMonths": zod.union([zod.number().int(),zod.null()]),
+  "estimatedUtilities": zod.union([zod.number().int(),zod.null()]),
+  "rules": zod.union([zod.string(),zod.null()]),
+  "electricity": zod.union([zod.enum(['grid_24h', 'grid_and_generator', 'limited']),zod.null()]),
+  "water": zod.union([zod.enum(['always', 'scheduled', 'tank']),zod.null()]),
+  "internetAvailable": zod.union([zod.boolean(),zod.null()]),
+  "ownerVerified": zod.boolean(),
+  "photos": zod.array(zod.object({
+  "id": zod.number().int(),
+  "url": zod.string()
+})),
+  "owner": zod.object({
+  "id": zod.string().uuid(),
+  "fullName": zod.string(),
+  "role": zod.enum(['student', 'owner', 'admin']),
+  "phone": zod.string().nullable().describe('Only set when the owner chose to show their number')
+}),
+  "viewCount": zod.number().int(),
+  "isMine": zod.boolean()
+})
+export const CompareListingsResponse = zod.array(CompareListingsResponseItem)
+
+
+/**
+ * @summary My private inspection checklist and notes for a home
+ */
+export const GetViewingChecklistResponse = zod.object({
+  "checked": zod.array(zod.string()),
+  "notes": zod.union([zod.string(),zod.null()])
+})
+
+
+/**
+ * @summary Save my private inspection checklist and notes
+ */
+export const saveViewingChecklistBodyCheckedMax = 20;
+
+export const saveViewingChecklistBodyNotesOneMax = 3000;
+
+
+
+export const SaveViewingChecklistBody = zod.object({
+  "checked": zod.array(zod.string()).max(saveViewingChecklistBodyCheckedMax),
+  "notes": zod.union([zod.string().max(saveViewingChecklistBodyNotesOneMax),zod.null()]).optional()
+})
+
+export const SaveViewingChecklistResponse = zod.object({
+  "checked": zod.array(zod.string()),
+  "notes": zod.union([zod.string(),zod.null()])
+})
+
+
+/**
  * @summary Ask to be verified (send a document photo)
  */
-export const requestVerificationBodyDocumentUrlRegExp = new RegExp('^/api/photos/[0-9a-f-]{36}$');
+export const requestVerificationBodyDocumentUrlRegExp = new RegExp('^/api/documents/[0-9a-f-]{36}$');
 export const requestVerificationBodyNoteOneMax = 500;
 
 
@@ -2447,7 +3985,7 @@ export const createMaintenanceRequestBodyTitleMax = 120;
 
 export const createMaintenanceRequestBodyDescriptionOneMax = 1000;
 
-export const createMaintenanceRequestBodyPhotoUrlOneRegExp = new RegExp('^/api/photos/[0-9a-f-]{36}$');
+export const createMaintenanceRequestBodyPhotoUrlOneRegExp = new RegExp('^/api/documents/[0-9a-f-]{36}$');
 
 
 export const CreateMaintenanceRequestBody = zod.object({

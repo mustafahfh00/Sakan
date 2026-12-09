@@ -12,7 +12,9 @@ export type ViewingStatus = typeof ViewingStatus[keyof typeof ViewingStatus];
 export const ViewingStatus = {
   pending: 'pending',
   confirmed: 'confirmed',
+  reschedule_requested: 'reschedule_requested',
   declined: 'declined',
   cancelled: 'cancelled',
   completed: 'completed',
+  no_show: 'no_show',
 } as const;
